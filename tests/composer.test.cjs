@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const context = vm.createContext({assert});
-for (const name of ['travel.js','lubango.js','budget.js','composer.js']) {
+for (const name of ['travel.js','lubango.js','budget.js','composer.js','possibilities.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname,'..',name),'utf8'),context);
 }
 function check(name, code) {
@@ -184,4 +184,46 @@ check('Luanda–Lubango a G3 dal programma iniziale e dai percorsi con partenza 
       assert.deepEqual(composeDays(b,{...move.changes,...restore.changes}),original);
     }
   }
+`);
+
+check('I luoghi possibili non cambiano il preventivo fino alla scelta e le deviazioni restano collegate', `
+  const covered=new Set();
+  for(const [id,preset] of Object.entries(presets)){
+    const b=activeBranch(id,preset.defaults),plan=composeDays(b);
+    const budget=estimateBudget(id,b.choices,plan);
+    assert.equal(possibilityBudget(budget,plan,applyPossibilities(plan,{}),id,b.choices).total,budget.total);
+    for(const opt of Object.values(optionalPlaces)){
+      for(const [i,d] of plan.entries()){
+        const access=optionAccess(plan,i,opt);
+        if(!access)continue;
+        covered.add(opt.id);
+        const picks={[opt.id]:{token:d.token,price:null}};
+        const ds=applyPossibilities(plan,picks);
+        assert.equal(ds[i].additions[0].id,opt.id);
+        assert(ds[i].points.includes(opt.point));
+        assert.equal(ds.length,plan.length);
+        for(const day of ds){
+          for(let j=1;j<day.legs.length;j++)assert.equal(day.legs[j-1].b,day.legs[j].a,opt.id+' '+day.title);
+        }
+        const priced=possibilityBudget(budget,plan,ds,id,b.choices);
+        assert(Number.isFinite(priced.total));
+        assert.equal(priced.total,priced.items.reduce((n,item)=>n+item.amount,0));
+        assert(priced.fuel.every(r=>r.rate || dieselRates[r.country]));
+      }
+    }
+  }
+  for(const opt of Object.values(optionalPlaces))assert.equal(covered.has(opt.id),!opt.unavailable,opt.id);
+`);
+check('Il traghetto, la sosta a Xangongo e la notte al campo conservano mezzi, costi e continuità', `
+  const b=activeBranch('overland',['flyLubango']),plan=composeDays(b);
+  const border=plan.findIndex(d=>d.legs.some(l=>l.a==='lubango' && l.b==='oshikango'));
+  const evening=plan.findIndex(d=>d.night==='Keetmanshoop');
+  const cape=plan.findIndex(d=>d.capeChoice==='free');
+  const picks={xangongo:{token:plan[border].token,price:10},quivertreecamp:{token:plan[evening].token,price:7},
+    robben:{token:plan[cape].token,price:null}};
+  const ds=applyPossibilities(plan,picks);
+  assert.equal(ds[border].legs.reduce((n,l)=>n+l.km,0)-plan[border].legs.reduce((n,l)=>n+l.km,0),16);
+  assert.equal(ds[evening].legs.at(-1).b,'quiver');
+  assert.equal(ds[evening+1].legs[0].a,'quiver');
+  assert.equal(ds[cape].legs.filter(l=>l.type==='ferry').length,2);
 `);

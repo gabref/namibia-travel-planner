@@ -211,15 +211,16 @@ function composeDays(branch, edits={}, minimal=false) {
   });
   return assignTravellers(branch.id,withStays);
 }
-function leastExpensive(scope, ownCar, arrivalTarget, shorterCape='0') {
+function leastExpensive(scope, ownCar, arrivalTarget, shorterCape='0', priceSelected=null, dateEdits={}) {
   let best=null;
   for (const b of branches) {
     if (arrivalTarget && scope==='lubango' && !b.choices.includes(arrivalTarget)) continue;
     if (tripScope(b.id)!==scope || (!ownCar && b.id==='airport')) continue;
     // Optional paid visits and detours have non-negative costs. Omitting them
     // gives the minimum for this branch, including shared fuel and park entry.
-    const days=composeDays(b,{'shorter-cape':shorterCape},true);
-    const {total}=estimateBudget(b.id,b.choices,days);
+    const days=composeDays(b,{...dateEdits,'shorter-cape':shorterCape},true);
+    const total=priceSelected?priceSelected(b,days):estimateBudget(b.id,b.choices,days).total;
+    if(total===null)continue;
     if (!best || total<best.total) best={branch:b,total};
   }
   return best;
