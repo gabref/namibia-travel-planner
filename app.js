@@ -78,6 +78,18 @@ function showPlace(id){
  showModal(picture(id)+'<div class="modal-body"><span class="category">'+tag+'</span><h2 class="modal-title">'+name+'</h2><p>'+detail+'</p><p>'+link('Apri la posizione in Google Maps',mapUrl)+'</p>'+(source?'<p>'+ref(source)+'</p>':'')+'</div>');
 }
 function choosePlan(id){route=id;selected=[...presets[id].defaults];whole=id!=='friends';regional=false;expanded=false;saveState();render();get('presets').querySelector('[aria-pressed="true"]').focus();}
+function showFuel(rows){
+ const money = new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR'});
+ const items = rows.map(row=>{
+   const rate=dieselRates[row.country];
+   const type=row.kind==='included'?'compresi nella stima del tour o trasferimento':'conteggiati nella voce gasolio';
+   return '<li><strong>'+rate.name+'</strong> · '+fmt.format(row.km)+' km · circa '+
+     Math.round(row.litres)+' l per il veicolo · '+money.format(row.perPerson)+' per persona, '+type+
+     '. '+link(rate.localPrice+'/l (circa '+money.format(rate.euro)+'/l)',rate.source)+'</li>';
+ });
+ get('fuel-details').innerHTML='<p>Per il 4×4 diesel stimiamo 12 l/100 km, con il 15% di margine sui chilometri elencati per piste e deviazioni. La spesa è divisa tra cinque adulti. Per tour e trasferimenti con carburante incluso mostriamo la quota indicativa già coperta dal relativo budget.</p><ul>'+
+   items.join('')+'</ul><p>Prezzi di riferimento del 23 novembre 2026. Il prezzo alla pompa può variare per località e data. I trasferimenti urbani senza distanza definita rientrano nel forfait locale.</p>';
+}
 function render(){
  activeLeg=null;
  days=itinerary(route,selected);
@@ -89,6 +101,7 @@ function render(){
  get('trip-price').textContent=euro.format(budget.total)+' stimati a persona';
  get('trip-meta').textContent=days.length+' giorni · '+fmt.format(km)+' km su strada'+(route==='friends'?' · voli esclusi':'');
  get('budget-note').textContent=budget.note;
+ showFuel(budget.fuel);
  get('budget-lines').innerHTML=budget.items.map(item=>'<div><dt>'+esc(item.label)+'</dt><dd>'+euro.format(item.amount)+'</dd></div>').join('')+
    '<div class="budget-total"><dt>Totale stimato per persona</dt><dd>'+euro.format(budget.total)+'</dd></div>';
  get('budget-sources').innerHTML=budgetSourcesHtml(route);

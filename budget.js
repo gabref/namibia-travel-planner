@@ -12,6 +12,39 @@ const airFares = {
 const localToEuro = amount => amount / 18.9949;
 const travellers = 5;
 
+const dieselRates = {
+  AO: {name:'Angola', localPrice:'420 Kz', euro:0.418, source:'https://www.globalpetrolprices.com/Angola/diesel_prices/'},
+  NA: {name:'Namibia', localPrice:'30,86 N$', euro:localToEuro(30.86), source:'https://www.globalpetrolprices.com/Namibia/diesel_prices/'},
+  ZA: {name:'Sudafrica', localPrice:'33,62 R', euro:localToEuro(33.62), source:'https://www.globalpetrolprices.com/South-Africa/diesel_prices/'}
+};
+const angolanStops = new Set(['luanda','sumbe','benguela','lubango','leba','tundavala']);
+const southAfricanStops = new Set(['springbok','clan','cape','chapmans','capepoint','boulders','fransch']);
+
+function fuelByCountry(route, days) {
+  const totals = {};
+  for (const leg of days.flatMap(day => day.legs)) {
+    if (leg.type !== 'road') continue;
+    // Oshikango and Noordoewer are the division points of the two border drives.
+    let country = 'NA';
+    if (angolanStops.has(leg.a) || angolanStops.has(leg.b)) country = 'AO';
+    if (southAfricanStops.has(leg.a) || southAfricanStops.has(leg.b)) country = 'ZA';
+    const included = leg.guided || country === 'AO' || leg.a === 'oshikango' ||
+      (country === 'ZA' && route !== 'overland');
+    const distances = totals[country] ??= {rental:0, included:0};
+    distances[included ? 'included' : 'rental'] += leg.km;
+  }
+  const rows = [];
+  for (const [country, distances] of Object.entries(totals)) {
+    for (const [kind, km] of Object.entries(distances)) {
+      if (!km) continue;
+      const rate = dieselRates[country];
+      const litres = km * 1.15 * 12 / 100;
+      rows.push({country, kind, km, litres, perPerson:litres * rate.euro / travellers});
+    }
+  }
+  return rows;
+}
+
 function estimateBudget(route, selected, days) {
   const items = [];
   function add(label, value) {
@@ -40,10 +73,10 @@ function estimateBudget(route, selected, days) {
     add('Autorizzazione transfrontaliera e oneri · accantonamento per gruppo ripartito', 150 / travellers);
   }
   if (route === 'angola' || overland) add('Consegna a Ondangwa · accantonamento', 500 / travellers);
-  const km = rentalDays.flatMap(d => d.legs).filter(l =>
-    l.type === 'road' && !l.guided && l.a !== 'lubango' && l.b !== 'ondangwa'
-  ).reduce((sum, l) => sum + l.km, 0);
-  add(overland?'Carburante Namibia e Sudafrica · ipotesi':'Carburante Namibia · ipotesi', km * 1.15 * 0.12 * 1.4 / travellers);
+  const fuel = fuelByCountry(route, days);
+  for (const row of fuel) {
+    if (row.kind === 'rental') add('Gasolio · ' + dieselRates[row.country].name, row.perPerson);
+  }
 
   let lodging = 0;
   let paidNights = 0;
@@ -84,7 +117,7 @@ function estimateBudget(route, selected, days) {
   const note = landOnly
     ? 'Per adulto, solo circuito in Namibia. Voli di andata e ritorno esclusi.'
     : 'Per adulto, da Roma a Roma. Voli e spese condivise per cinque adulti inclusi.';
-  return {total, items, note};
+  return {total, items, note, fuel};
 }
 
 function budgetSourcesHtml(route) {
@@ -95,7 +128,7 @@ function budgetSourcesHtml(route) {
     '<h3>Voli di sola andata</h3><ul>' + flightList + '</ul><p>Le medie riflettono le vendite storiche degli intermediari. Per Lubango usiamo un prezzo osservato. Bagagli acquistati a parte, scelta del posto e differenze da biglietti multidestinazione sono esclusi.</p>' +
     '<h3>Fuoristrada e carburante</h3><p>Hilux attrezzato per 3–5 persone. Media semplice di due categorie Asco, Budget VTT e standard T. Fino al 14 marzo 2027 costano 93 e 120 € al giorno per veicolo, quindi usiamo 106,50 €. Dal 15 marzo il riferimento sale a 116 € (102 e 130 €). Il totale usa la prima fascia. Contiamo i giorni di calendario dal ritiro alla riconsegna inclusi, con almeno sei giorni per applicare il listino. Confermare orari, quinto letto e capacità bagagli. ' +
     link('Listino Asco 2027','https://www.ascocarhire.com/rates-2027.html') + '.</p>' +
-    '<p>Per la costa usiamo come confronto i 5.000 N$ di Advanced Car Hire per veicolo. Per il ritiro a Ondangwa accantoniamo 500 € per gruppo, da quotare. Carburante ipotizzato a 1,40 €/l, consumo 12 l/100 km e margine del 15% sui chilometri di strada in Namibia per deviazioni e safari. I tour con autista si pagano a parte. Franchigia, coperture aggiuntive e cauzione sono escluse. ' +
+    '<p>Per la costa usiamo come confronto i 5.000 N$ di Advanced Car Hire per veicolo. Per il ritiro a Ondangwa accantoniamo 500 € per gruppo, da quotare. Franchigia, coperture aggiuntive e cauzione sono escluse. ' +
     link('Riconsegne Advanced Car Hire','https://www.advancedcarhire.com/one-way-fees/') + '.</p>' +
     '<h3>Notti, attività e spese locali</h3><p>Per adulto a notte: Okaukuejo 460 N$, Sesriem 670 N$, Spitzkoppe 320 N$ con accesso incluso e Okonjima 880 N$ più 385 N$ di contributo alla riserva. Per le altre notti ipotizziamo 45 € a testa in Angola o al Capo, 30 € in Namibia. Pasti e acqua 25 € per giornata a terra. Per i parchi namibiani di gruppo 1 stimiamo un ingresso per parco e giorno di visita previsto, inclusi Etosha e Waterberg nella giornata di trasferimento fra i due. Applichiamo 280 N$ per adulto internazionale più 60 N$ per il veicolo namibiano divisi fra cinque. Gli orari di ingresso e uscita possono modificare le giornate addebitate. Le spese di trasferimento sono ipotesi per persona. Le guide facoltative di Spitzkoppe e le degustazioni nei vigneti sono escluse. A Quivertree accantoniamo 250 N$ a persona da confermare sul posto. Nei percorsi con l’opzione Robben Island usiamo 600 R a testa come riferimento per la terza giornata al Capo. Assicurazione sanitaria, mance, acquisti personali e costi aggiuntivi per documenti restano da quotare. ' +
     link('Quivertree','https://www.namibiareise.de/en/sights/quiver-tree-forest/') + ' · ' + link('Spitzkoppe','https://www.nwrnamibia.com/spitzkoppe-community-campsite-prices.htm') + ' · ' + link('Robben Island Museum','https://www.robben-island.org.za/tour-types/') + ' · ' + link('Tariffe dei parchi','https://www.nwr.com.na/wp-content/uploads/2026/10/Namibia-Park-Entrance-Fees-April-2026.pdf') + ' · ' + link('Okaukuejo','https://www.nwr.com.na/resorts/okaukuejo-resort/') + ' · ' + link('Sesriem e navetta','https://www.nwr.com.na/resorts/sesriem-campsite/') + '.</p>' +

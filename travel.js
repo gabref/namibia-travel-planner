@@ -87,6 +87,10 @@ function road(a, b, km, min, source = 'routing', via = []) {
     : undefined;
   return {a, b, km, min, source, sourceUrl, via, type:'road'};
 }
+// Separate the road on each side of the border for local fuel pricing.
+function angolaBorderDrive() {
+  return [road('lubango','oshikango',431,395), road('oshikango','ondangwa',63,70)];
+}
 function sandwichLegs() {
   return [['walvis','sandwich'], ['sandwich','walvis']].map(([a,b]) => ({
     ...road(a,b,55,75,'harborKm'), guided:true
@@ -114,7 +118,7 @@ function overlandDays(extraSafari){
     day('Da Luanda a Sumbe','Inizio del trasferimento in auto sulla costa angolana. Organizzare in anticipo veicolo e autista per i quattro giorni fino alla frontiera.','Sumbe',[road('luanda','sumbe',326,335)]),
     day('La costa fino a Benguela','Tappa costiera con pernottamento a Benguela.','Benguela',[road('sumbe','benguela',208,225)]),
     day('Da Benguela a Lubango','Risalita verso l’altopiano di Huíla.','Lubango',[road('benguela','lubango',357,380)]),
-    day('Frontiera di Santa Clara e Oshikango','Concordare il cambio di mezzo al confine, il trasferimento a Ondangwa e la consegna del 4×4 namibiano. Aggiungere le formalità al tempo di guida.','Ondangwa',[road('lubango','ondangwa',494,465,undefined,['oshikango'])]),
+    day('Frontiera di Santa Clara e Oshikango','Concordare il cambio di mezzo al confine, il trasferimento a Ondangwa e la consegna del 4×4 namibiano. Aggiungere le formalità al tempo di guida.','Ondangwa',angolaBorderDrive()),
     day('Verso Outjo','Avvicinamento all’ingresso meridionale di Etosha.','Outjo',[road('ondangwa','outjo',437,365)]),
     day('Etosha · Andersson Gate e Okaukuejo','Entrata da sud come nel circuito degli amici. Safari sulle piste aperte e notte al campo.','Okaukuejo Camp',[road('outjo','etosha',114,105)],['etosha']),
     ...(extraSafari?[day('Una seconda alba a Okaukuejo','Safari in auto con rientro allo stesso campo. Le deviazioni alle pozze dipendono dalle piste aperte.','Okaukuejo Camp',[],['etosha'])]:[]),
@@ -122,7 +126,7 @@ function overlandDays(extraSafari){
     day('Uscita da Etosha via Namutoni','Ultima mattina nel parco. Uscita verso est e sosta a Tsumeb.','Tsumeb',[road('halali','namutoni',71,115),road('namutoni','tsumeb',114,110)],['etosha']),
     day('Da Tsumeb a Windhoek','Discesa lungo la B1 verso la capitale.','Windhoek',[road('tsumeb','windhoek',429,310)],['windhoek']),
     day('Verso il sud della Namibia','Proseguimento sulla B1 fino a Keetmanshoop.','Keetmanshoop',[road('windhoek','keet',496,365)]),
-    day('Il fiume Orange e la frontiera sudafricana','Attraversamento a Noordoewer e Vioolsdrift. Confermare autorizzazione transfrontaliera, assicurazione e riconsegna a Città del Capo con il noleggiatore.','Springbok',[road('keet','springbok',429,335,undefined,['noord'])]),
+    day('Il fiume Orange e la frontiera sudafricana','Attraversamento a Noordoewer e Vioolsdrift. Confermare autorizzazione transfrontaliera, assicurazione e riconsegna a Città del Capo con il noleggiatore.','Springbok',[road('keet','noord',302,225),road('noord','springbok',127,110)]),
     day('Da Springbok a Clanwilliam','Si segue la N7 attraverso il Namaqualand.','Clanwilliam',[road('springbok','clan',338,250)]),
     day('Arrivo a Città del Capo','Ultima tappa sulla N7. Il mezzo resta disponibile per le giornate al Capo.','Città del Capo',[road('clan','cape',230,185)],['cape'])
   ];
@@ -153,7 +157,7 @@ function itinerary(id,choices) {
   if(id==='angola'){
     days.push(day('Volo verso Lubango','Trasferimento nella regione di Huíla e sistemazione.','Lubango',[fly('luanda','lubango','circa 1 h 45')],[]),
       day('Tundavala e Serra da Leba','Due belvedere su uscite diverse da Lubango. Prevedere un mezzo locale e il ritorno con luce.','Lubango',[road('lubango','tundavala',20,40),road('tundavala','lubango',20,40),road('lubango','leba',39,55),road('leba','lubango',39,55)],['leba','tundavala']),
-      day('Attraversamento della frontiera','Trasferimento via Santa Clara e Oshikango. Concordare i mezzi sui due lati e considerare l’attesa in frontiera.','Ondangwa',[road('lubango','ondangwa',494,465,undefined,['oshikango'])]),
+      day('Attraversamento della frontiera','Trasferimento via Santa Clara e Oshikango. Concordare i mezzi sui due lati e considerare l’attesa in frontiera.','Ondangwa',angolaBorderDrive()),
       day('Ingresso a Etosha da nord','Verificare lo stato di King Nehale Gate prima di partire.','Namutoni',[road('ondangwa','namutoni',150,180,undefined,['gate'])],['etosha']),
       day('Da Namutoni a Okaukuejo','Attraversamento del parco con soste per gli avvistamenti. Verificare le deviazioni sul posto.','Okaukuejo Camp',[road('namutoni','etosha',145,240,'camps',['halali'])],['etosha']));
   }else{
