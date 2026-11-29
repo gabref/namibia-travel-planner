@@ -5,6 +5,12 @@ Atlante interattivo per confrontare itinerari tra Angola, Namibia e Città del C
 
 Dalla radice del clone, eseguire `python -m http.server 8000 --bind 127.0.0.1` e aprire [il planner locale](http://127.0.0.1:8000/). Il sito carica i dati JSON via HTTP. Per provare anche il sottopercorso di Pages, avviare il server dalla cartella che contiene il clone e aprire [il planner nel sottopercorso](http://127.0.0.1:8000/namibia-travel-planner/).
 
+## Comporre un viaggio
+
+Da **Componi il viaggio**, ogni giornata propone le continuazioni compatibili con le tappe già percorse. Le scelte di trasporto, le visite e le notti aggiunte si salvano nel link condivisibile. **Configura il più economico** confronta le stime per viaggi della stessa portata. L’ipotesi con auto disponibile a Luanda si può includere nel confronto dei viaggi completi.
+
+In `composer.js` le varianti partono dai programmi di `travel.js`. Il budget e la mappa leggono le stesse giornate composte. Per eseguire le verifiche del configuratore, usare `node --test tests/composer.test.cjs`.
+
 ## Aggiornare il planner
 
 - In `travel.js`, modificare `presets` e `options` per le scelte disponibili e `itinerary()` per giorni, pernottamenti, tratte e luoghi visitati. Le coordinate in `places` seguono l’ordine longitudine, latitudine.

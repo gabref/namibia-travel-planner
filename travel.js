@@ -1,4 +1,6 @@
 const places = {
+  table: ["Funivia di Table Mountain",18.4039,-33.9483],
+  robben: ["Robben Island",18.368,-33.807],
   rome: ["Roma", 12.25, 41.8],
   luanda: ["Luanda", 13.23, -8.84],
   windhoek: ["Windhoek", 17.08, -22.56],
@@ -48,6 +50,7 @@ const places = {
   tsumeb: ["Tsumeb", 17.718, -19.248]
 };
 const sources = {
+  coastRoad:['VanTele · strada da Walvis Bay a Windhoek','https://mobility.vantele.com.na/routes/walvis-bay-to-windhoek/'],
   routing:['Calcolo del percorso · OSRM','https://project-osrm.org/'],
   osm:['Dati stradali © collaboratori OpenStreetMap · ODbL','https://www.openstreetmap.org/copyright'],
   deadvlei:['Accesso a Deadvlei e parcheggi','https://namibiaplus.com/destinations/deadvlei'],
@@ -71,15 +74,18 @@ const sources = {
   roads:['Tappe stradali in Namibia','https://www.namibiareise.de/en/stages/']
 };
 const presets = {
-  safari:{name:'Etosha e la costa di Walvis Bay', summary:'Volo da Luanda a Windhoek, poi safari e costa in auto',icon:'sun',options:['leopard','granite','sandwich'],defaults:['leopard','sandwich']},
-  desert:{name:'Le dune di Sossusvlei e Walvis Bay',summary:'Da Windhoek alla costa in auto via Sesriem e Deadvlei',icon:'mountain',options:['granite','sandwich'],defaults:['sandwich']},
-  angola:{name:'Da Lubango a Etosha via terra',summary:'Volo da Luanda a Lubango, poi in auto oltre il confine',icon:'route',options:['leopard','coast'],defaults:[]},
-  overland:{name:'Da Luanda a Città del Capo via terra',summary:'Tre Paesi in auto, con sosta a Etosha e voli solo da e per Roma',icon:'route',options:['extraSafari','winelands'],defaults:['winelands']},
+  safari:{name:'Etosha e la costa di Walvis Bay', summary:'Volo da Luanda a Windhoek, poi safari e costa in auto',icon:'sun',options:['leopard','granite','sandwich','roadSouth'],defaults:['leopard','sandwich']},
+  desert:{name:'Le dune di Sossusvlei e Walvis Bay',summary:'Da Windhoek alla costa in auto via Sesriem e Deadvlei',icon:'mountain',options:['granite','sandwich','roadSouth'],defaults:['sandwich']},
+  angola:{name:'Da Lubango a Etosha via terra',summary:'Volo da Luanda a Lubango, poi in auto oltre il confine',icon:'route',options:['leopard','coast','roadSouth'],defaults:[]},
+  overland:{name:'Da Luanda a Città del Capo via terra',summary:'Tre Paesi in auto, con sosta a Etosha e voli solo da e per Roma',icon:'route',options:['extraSafari','winelands','flySouth','flyLubango'],defaults:['winelands']},
   airport:{name:'In cinque fino a Windhoek via Etosha',summary:'In auto da Luanda, poi volo diretto al Capo per voi tre',icon:'route',options:[],defaults:[]},
   upington:{name:'Verso il Capo via Upington',summary:'In cinque fino a Upington, poi in tre in volo o via campeggi',icon:'route',options:['campDrive'],defaults:[]},
   friends:{name:'Il circuito da Windhoek a Etosha e ritorno',summary:'Il giro degli amici via Fish River Canyon, dune e Waterberg',icon:'book',options:['split','sandwich'],defaults:[]}
 };
 const options = {
+  roadSouth:'Proseguire in auto fino al Capo invece di prendere il volo regionale',
+  flyLubango:'Luanda → Lubango in aereo anziché in tre tappe su strada',
+  flySouth:'Da Windhoek volo diretto per Città del Capo',
   campDrive:'Da Upington scegli l’auto con due notti in campeggio (alternativa al volo diretto)',
   extraSafari:'Una giornata di safari in più a Okaukuejo', winelands:'Escursione in auto a Franschhoek',
   leopard:'Tracking del leopardo a Okonjima', granite:'Una notte a Spitzkoppe',
@@ -141,7 +147,9 @@ function overlandDays(extraSafari){
 const sharedTripDays = 11;
 
 function itinerary(id, choices) {
-  const days = buildItinerary(id, choices);
+  return assignTravellers(id, buildItinerary(id, choices));
+}
+function assignTravellers(id, days) {
   // The PDF is a stand-alone reference circuit; Upington is a later extension.
   if (id === 'friends' || id === 'upington') {
     return days.map((d, i) => ({...d, people:id === 'friends' || i === 0 ? 5 : 3}));
@@ -199,7 +207,18 @@ function buildItinerary(id,choices) {
       day('In tre sul diretto per Città del Capo','La coppia riparte verso nord con il mezzo. Voi raggiungete il terminal con la navetta e prendete il volo da Hosea Kutako.','Città del Capo',[fly('wdh','cape','circa 2 h 05')],['cape']),
       capeStay(false,false));
   }
-  if(id==='overland')return days.concat(overlandDays(has('extraSafari')),capeStay(true,has('winelands')));
+  if(id==='overland'){
+    let drive=overlandDays(has('extraSafari'));
+    if(has('flyLubango')){
+      const onward=drive.findIndex(d=>d.legs.some(l=>l.a==='lubango'));
+      drive=[day('Volo verso Lubango','Volo interno e pernottamento prima del trasferimento di frontiera.','Lubango',[fly('luanda','lubango','circa 1 h 45')]),...drive.slice(onward)];
+    }
+    if(has('flySouth')){
+      drive=drive.slice(0,drive.findIndex(d=>d.night==='Windhoek')+1);
+      drive.push(day('Volo a Città del Capo','Riconsegna del 4×4 a Windhoek e trasferimento a Hosea Kutako per il volo regionale.','Città del Capo',[fly('windhoek','cape','circa 2 h 05')],['cape']));
+    }
+    return days.concat(drive,capeStay(!has('flySouth'),has('winelands')));
+  }
   if(id==='angola'){
     days.push(day('Volo verso Lubango','Trasferimento nella regione di Huíla e sistemazione.','Lubango',[fly('luanda','lubango','circa 1 h 45')],[]),
       day('Tundavala e Serra da Leba','Due belvedere su uscite diverse da Lubango. Prevedere un mezzo locale e il ritorno con luce.','Lubango',[road('lubango','tundavala',20,40),road('tundavala','lubango',20,40),road('lubango','leba',39,55),road('leba','lubango',39,55)],['leba','tundavala']),
@@ -228,6 +247,12 @@ function buildItinerary(id,choices) {
   }
   const coastal=id!=='angola'||has('coast');
   if(coastal)days.push((has('sandwich')||id==='angola')?excursion():day('La laguna e le saline','Una giornata sulla costa tra uccelli acquatici, passeggiate e saline.','Walvis Bay',[],['walvis']));
+  if(has('roadSouth')){
+    if(coastal)days.push(day('Dalla costa a Windhoek','Via Swakopmund e Karibib rientrate sulla B1. Il noleggio continua fino a Città del Capo.','Windhoek',[road('walvis','windhoek',395,270,'coastRoad',['swakop'])],['windhoek']));
+    else days.at(-1).body='Pernottamento a Windhoek prima di proseguire sulla B1 con la stessa auto.';
+    const southern=overlandDays(false);
+    return days.concat(southern.slice(southern.findIndex(d=>d.night==='Keetmanshoop')),capeStay(true,false));
+  }
   days.push(day('Volo a Città del Capo','Riconsegna del mezzo e volo regionale.','Città del Capo',[fly(coastal?'walvis':'windhoek','cape',coastal?'2 h 05':'circa 2 h')],['cape']),
     ...capeStay(false,false));
   return days;

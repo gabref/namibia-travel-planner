@@ -28,12 +28,19 @@ const dests = {
 };
 const icons={sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>',mountain:'<path d="M2 20 10 5l4 8 2-3 6 10H2Zm5-9 3 2 2-3"/>',route:'<circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 5h8a4 4 0 0 1 0 8H9a3 3 0 0 0 0 6h8"/>',book:'<path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14"/>'};
 let photos={},geography={features:[]},route='safari',selected=[],days=[],satellite=false,whole=false,expanded=false;
+let edits={}, minimal=false, ownCar=false;
 let mapWidth=820;
 let activeLeg = null;
 let regional = false;
 const euro = new Intl.NumberFormat('it-IT', {style:'currency', currency:'EUR', useGrouping:'always', maximumFractionDigits:0});
 function readState(){
+ get('minimum-result').textContent='';
  const q=new URLSearchParams(location.search);route=Object.hasOwn(presets,q.get('p'))?q.get('p'):'safari';
+ edits={}; minimal=q.get('min')==='1'; ownCar=q.get('car')==='1';
+ for(const pair of (q.get('ed')||'').slice(0,12000).split(',')){
+   const [key,value]=pair.split('~');
+   if(/^[a-z0-9.-]{1,100}$/.test(key) && ['0','1',...Object.keys(capeActivities)].includes(value)) edits[key]=value;
+ }
  satellite=q.get('sat')==='1';
  whole=route!=='friends'&&(!q.has('area')||q.get('area')==='all');
  regional=route!=='friends'&&q.get('area')==='africa';
@@ -42,6 +49,9 @@ function readState(){
 function saveState(){
  const u=new URL(location.href);u.searchParams.set('p',route);u.searchParams.set('t',selected.join(','));if(satellite)u.searchParams.set('sat','1');else u.searchParams.delete('sat');
  if(route!=='friends')u.searchParams.set('area',whole?'all':regional?'africa':'namibia');else u.searchParams.delete('area');
+ for(const [key,value] of Object.entries({min:minimal?'1':'',car:ownCar?'1':'',ed:Object.entries(edits).map(([k,v])=>k+'~'+v).join(',')})){
+   if(value)u.searchParams.set(key,value);else u.searchParams.delete(key);
+ }
  history.replaceState(null,'',u);
 }
 function mapsUrl(a,b,via=[]){
@@ -82,7 +92,7 @@ function showPlace(id){
  const mapUrl=mapSearches[id]?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(mapSearches[id]):placeMap(visitPoint);
  showModal(picture(id)+'<div class="modal-body"><span class="category">'+tag+'</span><h2 class="modal-title">'+name+'</h2><p>'+visitDetail+'</p><p>'+link('Apri la posizione in Google Maps',mapUrl)+'</p>'+(source?'<p>'+ref(source)+'</p>':'')+'</div>');
 }
-function choosePlan(id){route=id;selected=[...presets[id].defaults];whole=id!=='friends';regional=false;expanded=false;saveState();render();get('presets').querySelector('[aria-pressed="true"]').focus();}
+function choosePlan(id){edits={};minimal=false;get('minimum-result').textContent='';route=id;selected=[...presets[id].defaults];whole=id!=='friends';regional=false;expanded=false;saveState();render();get('presets').querySelector('[aria-pressed="true"]').focus();}
 function showFuel(rows){
  const money = new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR'});
  const items = rows.map(row=>{
@@ -97,14 +107,16 @@ function showFuel(rows){
 }
 function render(){
  activeLeg=null;
- days=itinerary(route,selected);
+ const branch=activeBranch(route,selected);
+ days=composeDays(branch,edits,minimal);
+ renderComposer(branch);
  const splitIndex=days.findIndex(d=>d.splitFrom);
  const groupPlan=get('group-plan');
  if(splitIndex>=0){
    const first=days.findIndex(d=>d.groupDay===1);
    groupPlan.textContent='Roma → Luanda in 3. Dal G'+(first+1)+' al G'+splitIndex+' siete in 5 (11 giorni insieme). Al G'+(splitIndex+1)+' la coppia inizia il rientro a Luanda da '+days[splitIndex].splitFrom+' e voi proseguite in 3.';
  }else{
-   groupPlan.textContent=route==='upington'?'La coppia vi accompagna a Upington. Questa estensione richiede di raggiungere Keetmanshoop entro il decimo giorno insieme e Upington entro l’undicesimo. Il giro via terra attuale arriva a Outjo quella sera.':'Il circuito degli amici è un riferimento autonomo di 10 giorni sul posto.';
+   groupPlan.textContent=route==='upington'?'La coppia vi accompagna a Upington. Questa estensione richiede di raggiungere Keetmanshoop entro il decimo giorno insieme e Upington entro l’undicesimo. Il giro via terra attuale arriva a Outjo quella sera.':'Circuito degli amici in Namibia · '+days.length+' giorni sul posto.';
  }
 
  get('presets').innerHTML=Object.entries(presets).map(([id,p])=>'<button class="preset" data-plan="'+id+'" aria-pressed="'+(route===id)+'"><span class="ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">'+icons[p.icon]+'</svg></span><span><b>'+p.name+'</b><small>'+p.summary+'</small></span><i class="radio" aria-hidden="true"></i></button>').join('');
@@ -137,8 +149,8 @@ function render(){
  const stops=Object.keys(dests).filter(k=>used.has(k));
  get('cards').innerHTML=stops.map(id=>'<button class="card" data-place="'+id+'">'+picture(id)+'<span class="card-copy"><span class="category">'+dests[id][1]+'</span><h3>'+dests[id][0]+'</h3><small>'+dests[id][2]+'</small></span></button>').join('');
  get('place-count').textContent=stops.length+' destinazioni';
- get('plan-title').textContent=presets[route].name;
- get('plan-note').textContent=(days.length-1)+' pernottamenti. '+(route==='upington'?'Estensione da Keetmanshoop a Città del Capo via Upington. ':route==='friends'?'Circuito tratto dal PDF degli amici. Le modifiche selezionate si aggiungono al programma originale. ':'Partenza e rientro a Roma. Cinque giorni con la congregazione e tre giornate intere a Città del Capo. ' )+'I tempi su strada sono indicativi. Le singole tratte riportano la fonte o la dicitura «Stima di itinerario». Aggiungete soste, safari liberi, trasferimenti locali non elencati e attese alla frontiera.'+(['friends','overland','upington'].includes(route)?'':' Le uscite a scelta a Robben Island o nei vigneti sono escluse dai chilometri su strada.');
+ get('plan-title').textContent=selected.includes('roadSouth') ? 'Fino al Capo in auto via '+(days.some(d=>d.night==='Walvis Bay')?'Walvis Bay':'Windhoek') : route==='overland' && (selected.includes('flySouth') || selected.includes('flyLubango')) ? 'Da Luanda al Capo in auto e aereo' : presets[route].name;
+ get('plan-note').textContent=(days.length-1)+' pernottamenti. '+(route==='upington'?'Estensione da Keetmanshoop a Città del Capo via Upington. ':route==='friends'?'Circuito tratto dal PDF degli amici. Le modifiche selezionate si aggiungono al programma originale. ':'Partenza e rientro a Roma. Cinque giorni con la congregazione. Le soste e le giornate aggiunte sono riportate qui sotto. ' )+'I tempi su strada sono indicativi. Le singole tratte riportano la fonte o la dicitura «Stima di itinerario». Aggiungete soste, safari liberi, trasferimenti locali non elencati e attese alla frontiera.'+(['friends','overland','upington'].includes(route)?'':' Le uscite a scelta a Robben Island o nei vigneti sono escluse dai chilometri su strada.');
  get('timeline').innerHTML=days.map((d,i)=>{
    const totals=d.legs.filter(l=>l.type==='road').reduce((s,l)=>s+l.km,0);
    const legText=d.legs.map(l=>'<div class="leg"><strong>'+places[l.a][0]+' → '+places[l.b][0]+'</strong><span>'+(l.type==='road'?modeLabel(l)+' · '+l.km+' km · '+hours(l.min):'Aereo · '+l.time+' · circa '+flightDistance(l))+'</span>'+(l.type==='road'?travelLink(l)+' '+(l.sourceUrl?link(sources[l.source][0],l.sourceUrl):l.source?ref(l.source):'<span>Stima di itinerario</span>'):'')+'</div>').join('');
@@ -194,14 +206,20 @@ function drawMap(zoomOnly=false){
  const inNamibia=id=>!['upington','augrabies'].includes(id) && places[id][2]<-17 && places[id][2]>-29.1;
  get('leg-select').value=activeLeg!==null?String(activeLeg):full?'all':regional?'africa':'';
  const shown=activeLeg!==null?[legs[activeLeg]]:full?legs:regional?legs.filter(l=>l.a!=='rome'&&l.b!=='rome'):legs.filter(l=>l.type==='road' && inNamibia(l.a) && inNamibia(l.b));
- const nodes=[...new Set(shown.flatMap(l=>[l.a,...l.via,l.b]))];
- if(!nodes.length)return;
+ const visibleVisits=activeLeg===null ? days.flatMap(d=>d.points).filter(id=>full || regional || inNamibia(id)) : [];
+ const nodes=[...new Set([...shown.flatMap(l=>[l.a,...l.via,l.b]),...visibleVisits])];
+ if(!nodes.length){
+   get('map').replaceChildren();
+   get('map-info').textContent='Nessuna tratta in questa vista. Seleziona Africa australe o Intero viaggio.';
+   get('cluster-hint').hidden=true;
+   return;
+ }
  const W=mapWidth,H=W<540?285:365,cos=.92;
  const xs=nodes.map(k=>places[k][1]),ys=nodes.map(k=>places[k][2]);
  const padX=Math.min(.7,Math.max(.01,(Math.max(...xs)-Math.min(...xs))*.12));
  const padY=Math.min(.65,Math.max(.01,(Math.max(...ys)-Math.min(...ys))*.12));
  const minX=Math.min(...xs)-padX,maxX=Math.max(...xs)+padX,minY=Math.min(...ys)-padY,maxY=Math.max(...ys)+padY;
- const camera = mapZoom.viewport([route,selected.join(','),whole,regional,activeLeg].join('|'));
+ const camera = mapZoom.viewport([route,selected.join(','),nodes.join(','),whole,regional,activeLeg].join('|'));
  const scale=camera.level*Math.min((W-95)/((maxX-minX)*cos),(H-26)/(maxY-minY));
  const point=(lon,lat)=>[(lon-(maxX+minX)/2)*scale*cos+W*(camera.offsetX+camera.level/2),((maxY+minY)/2-lat)*scale+H*(camera.offsetY+camera.level/2)];
  const xy=id=>point(places[id][1],places[id][2]);
@@ -219,7 +237,7 @@ function drawMap(zoomOnly=false){
  shown.forEach((l,i)=>{const pts=[l.a,...l.via,l.b].map(xy).map(p=>p.join(',')).join(' ');const isAir=l.type==='flight';
  parts.push('<polyline points="'+pts+'" fill="none" stroke="'+(isAir?'#2b607a':'#974627')+'" stroke-width="'+(isAir?2:3)+'" '+(isAir?'stroke-dasharray="6 5"':'')+' stroke-linejoin="round"/>');
  const tag=l.a+'-'+l.b;if(!drawn.has(tag)){drawn.add(tag);parts.push('<polyline class="map-route" data-leg="'+i+'" tabindex="0" role="button" aria-label="'+modeLabel(l)+' · '+places[l.a][0]+' verso '+places[l.b][0]+'" points="'+pts+'" fill="none" stroke="transparent" stroke-width="12"/>');}});
- const itineraryStops=[...new Set(legs.flatMap(l=>[l.a,...l.via,l.b]))];
+ const itineraryStops=[...new Set(days.flatMap(d=>[...d.legs.flatMap(l=>[l.a,...l.via,l.b]),...d.points]))];
  const stopNumber=id=>itineraryStops.indexOf(id)+1;
  const markers=stopMarkers(nodes,xy);
  // Reserve the full marker footprint before choosing a place for any text.
@@ -282,7 +300,7 @@ function drawMap(zoomOnly=false){
      get('map-info').innerHTML='<b>Tappe del gruppo</b><ul>'+ids.map(id=>'<li>'+stopNumber(id)+' · '+link(places[id][0],placeMap(id))+'</li>').join('')+'</ul>';
    }else if(hit.dataset.point){
      const id=hit.dataset.point;
-     const dayIndex=days.findIndex(day=>day.legs.some(leg=>
+     const dayIndex=days.findIndex(day=>(activeLeg===null && day.points.includes(id)) || day.legs.some(leg=>
        (activeLeg===null || leg===legs[activeLeg]) && [leg.a,...leg.via,leg.b].includes(id)));
      get('map-info').innerHTML='<b>'+places[id][0]+'</b> · Giorno '+(dayIndex+1)+' · '+link('Apri in Maps',placeMap(id));
    }else{
@@ -309,8 +327,88 @@ function renderGuides(){
  ];
  get('guides').innerHTML=guides.map(([title,body])=>'<details><summary>'+title+'</summary><p>'+body+'</p></details>').join('');
 }
+function renderComposer(current) {
+ const scope=tripScope(route);
+ get('own-car-label').hidden=scope!=='full';
+ get('own-car').checked=ownCar;
+ get('minimum-scope').textContent=scope==='full'?'Confronta i viaggi completi da Roma a Roma, con 11 giorni insieme.':scope==='upington'?'Confronta le varianti da Keetmanshoop a Città del Capo.':'Confronta le varianti del circuito namibiano degli amici.';
+ let candidates=branches.filter(b=>tripScope(b.id)===scope);
+ let firstChoice=-1;
+ const totals=new Map();
+ function candidateTotal(b){
+   if(!totals.has(b))totals.set(b,estimateBudget(b.id,b.choices,composeDays(b,edits,minimal)).total);
+   return totals.get(b);
+ }
+ const markup=days.map((d,i)=>{
+   const index=d.baseIndex;
+   const base=d.extra ? d : current.base[index];
+   const variants=d.extra ? [] : continuations(current,index,candidates);
+   if(firstChoice<0 && variants.length>1)firstChoice=i;
+   if(!d.extra)candidates=candidates.filter(b=>b.keys[index]===current.keys[index]);
+   const label=travelLabel(base);
+   const alternatives=['road','flight'].map(type=>{
+     const matching=variants.filter(b=>b.base[index].legs[0]?.type===type);
+     return matching.find(b=>b===current) || matching.find(b=>b.id===current.id) || matching[0];
+   });
+   const compare=alternatives.every(Boolean)?'<div class="mode-compare" role="group" aria-label="Auto o aereo, giorno '+(i+1)+'">'+alternatives.map((b,j)=>{
+     const mode=j?'Aereo':'Auto';
+     return '<button type="button" data-travel="'+branches.indexOf(b)+'" data-at="'+i+'" aria-pressed="'+(b===current)+'"><strong>'+mode+'</strong><span>'+esc(branchLabel(b,index).replace(/^(Auto|Aereo) · /,''))+'</span><small>'+euro.format(candidateTotal(b))+' · totale a persona</small></button>';
+   }).join('')+'</div>':'';
+
+   const transport=variants.length>1 ? '<select aria-label="Tragitto del giorno '+(i+1)+'" data-branch-day="'+i+'">'+variants.map(b=>{
+     const alt=b.base[index], name=branchLabel(b,index);
+     const duplicate=variants.some(other=>other!==b && branchLabel(other,index)===name);
+     return '<option value="'+branches.indexOf(b)+'" '+(b===current?'selected':'')+'>'+esc(name+(duplicate?' · '+alt.title:''))+'</option>';
+   }).join('')+'</select>' : '<strong>'+esc(!d.capeChoice && base.legs.length && base.legs[0].a!==base.legs.at(-1).b?label:'Sul posto · '+(i===0 && route==='friends'?'Windhoek':base.night))+'</strong>';
+   const checks=(id,label,on)=>'<label class="visit-check"><input data-edit="'+esc(id)+'" type="checkbox" '+(on?'checked':'')+'>'+esc(label)+'</label>';
+   let activity;
+   if(d.capeChoice){
+     activity='<select aria-label="Attività al Capo del giorno '+(i+1)+'" data-edit="'+d.token+'">'+Object.entries(capeActivities).map(([id,name])=>'<option value="'+id+'" '+(d.capeChoice===id?'selected':'')+'>'+name+'</option>').join('')+'</select>';
+     if(d.capeChoice==='peninsula') activity+=checks(d.token+'.point','Cape Point',d.capePoint)+checks(d.token+'.boulders','Boulders Beach',d.boulders);
+   }else if(d.visits.length){
+     activity=d.visits.map(v=>checks(d.token+'.'+v.id,v.label,v.on)).join('');
+   }else{
+     activity='<span>'+esc(base.legs.length?'Trasferimento':base.title)+'</span>';
+   }
+   const km=d.legs.reduce((n,l)=>n+(l.km||0),0);
+   const metric=[km?fmt.format(km)+' km in auto':'',...d.legs.filter(l=>l.type==='flight').map(l=>l.time+' in volo')].filter(Boolean).join(' · ');
+   const stay=d.canStay?checks(d.token+'.stay','Una notte in più qui',d.staying):'';
+   return '<li class="compose-day"'+(firstChoice===i?' id="prima-scelta"':'')+'><div class="compose-date"><b>Giorno '+(i+1)+'</b><small>'+d.people+' persone'+(d.groupDay===11?' · ultimo giorno insieme':d.splitFrom?' · la coppia riparte':'')+'</small>'+stay+'</div>'+compare+'<div class="compose-columns"><div><span class="column-caption">Tragitto</span>'+transport+(metric?'<small>'+esc(metric)+'</small>':'')+'</div><div><span class="column-caption">Attività</span>'+activity+'</div></div></li>';
+ });
+ get('compose-days').innerHTML=markup.join('');
+ get('jump-choice').hidden=firstChoice<2;
+}
+function updateComposition(control) {
+ const focusAttribute=control.hasAttribute('data-edit')?'data-edit':'data-branch-day';
+ const focusKey=control.getAttribute(focusAttribute);
+ if(focusAttribute==='data-edit'){
+   edits[focusKey]=control.type==='checkbox'?(control.checked?'1':'0'):control.value;
+ }else{
+   const branch=branches[Number(control.value)];
+   route=branch.id; selected=[...branch.choices];
+ }
+ get('minimum-result').textContent='';
+ saveState(); render();
+ get('compose-days').querySelector('['+focusAttribute+'="'+CSS.escape(focusKey)+'"]')?.focus({preventScroll:true});
+}
+get('compose-days').onchange=e=>updateComposition(e.target);
+get('compose-days').onclick=e=>{
+ const button=e.target.closest('[data-travel]');
+ if(!button)return;
+ const branch=branches[Number(button.dataset.travel)], index=button.dataset.at;
+ route=branch.id;selected=[...branch.choices];saveState();render();
+ get('compose-days').querySelector('[data-at="'+index+'"][aria-pressed="true"]')?.focus({preventScroll:true});
+};
+get('own-car').onchange=e=>{ownCar=e.target.checked;get('minimum-result').textContent='';saveState();};
+get('minimize').onclick=()=>{
+ const best=leastExpensive(tripScope(route),ownCar);
+ route=best.branch.id;selected=[...best.branch.choices];edits={};minimal=true;
+ saveState();render();
+ get('minimum-result').textContent='Combinazione più economica tra quelle disponibili · '+euro.format(best.total)+' stimati a persona. Puoi modificare qualsiasi scelta qui sotto.';
+};
+
 get('presets').onclick=e=>{const b=e.target.closest('[data-plan]');if(b)choosePlan(b.dataset.plan);};
-get('choices').onchange=e=>{const k=e.target.value;selected=presets[route].options.filter(o=>o===k?e.target.checked:selected.includes(o));saveState();render();get('choices').querySelector('[value="'+k+'"]').focus();};
+get('choices').onchange=e=>{get('minimum-result').textContent='';const k=e.target.value;selected=presets[route].options.filter(o=>o===k?e.target.checked:selected.includes(o));saveState();render();get('choices').querySelector('[value="'+k+'"]').focus();};
 get('cards').onclick=e=>{const b=e.target.closest('[data-place]');if(b)showPlace(b.dataset.place);};
 get('road-list').onclick=e=>{
  const button=e.target.closest('[data-road]');

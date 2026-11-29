@@ -59,15 +59,22 @@ function upingtonBudget(days, drive) {
   addFuel(namibia.km,dieselRates.NA,12,days[0].people,'Fino a Upington · gasolio Namibia in 5');
   addFuel(southAfrica.km,dieselRates.ZA,12,days[0].people,'Fino a Upington · gasolio Sudafrica in 5');
   add('Upington · notte e pasti della prima giornata, ipotesi per adulto',45+25);
+  const extraUpington=days.filter(d=>d.extra && d.night==='Upington').length;
+  if(extraUpington)add('Notti aggiuntive a Upington',extraUpington*45);
   const shared=items.reduce((sum,item)=>sum+item.amount,0);
   if(drive){
     const km=days.slice(1).flatMap(d=>d.legs).reduce((sum,leg)=>sum+leg.km,0);
-    add('Compatta · 3 giorni a 35 € per veicolo, divisi in 3',3*35/3);
+    const carDays=3+days.filter(d=>d.extra && d.night!=='Upington').length;
+    add('Compatta · '+carDays+' giorni a 35 € per veicolo, divisi in 3',carDays*35/3);
     add('Riconsegna al Capo · riferimento Avis di 2.337 R, divisi in 3',localToEuro(2337)/3);
     addFuel(km,petrolSA,7,3,'Benzina della compatta · in 3');
     add('Augrabies · piazzola per tre (497 R totali)',localToEuro(497)/3);
     add('Augrabies · ingresso internazionale per adulto (un giorno)',localToEuro(325));
     add('Springbok · piazzola, ipotesi 30 € totali',30/3);
+    for(const d of days.filter(d=>d.extra && d.night!=='Upington')){
+      if(d.night.startsWith('Augrabies')) add('Notte e ingresso aggiuntivi ad Augrabies',localToEuro(497)/3+localToEuro(325));
+      else add('Notte aggiuntiva a Springbok',30/3);
+    }
   }else{
     add('Volo diretto UTN–CPT · sola andata a persona',171);
     add('Trasferimenti aeroportuali · ipotesi per persona',15);
@@ -92,13 +99,14 @@ function estimateBudget(route, selected, days) {
   }
   const landOnly = route === 'friends';
   const overland = route === 'overland';
+  const carAtCape = (overland && !selected.includes('flySouth')) || selected.includes('roadSouth');
   if (route !== 'airport') {
     const firstRentalDay = landOnly ? 0 : days.findIndex(d =>
       d.night === 'Ondangwa' || d.legs.some(l => l.type === 'flight' && l.b === 'windhoek'));
     const capeFlightDay = days.findIndex(d => d.legs.some(l => l.type === 'flight' && l.b === 'cape'));
     const northernReturn = route === 'angola' && !selected.includes('coast');
     const departureDay = days.findIndex(d => d.legs.some(l => l.a === 'cape' && l.b === 'rome'));
-    const returnDay = overland ? departureDay : landOnly ? days.length - 1 : capeFlightDay - Number(northernReturn);
+    const returnDay = carAtCape ? departureDay : landOnly ? days.length - 1 : capeFlightDay - Number(northernReturn);
     const rentalDays = days.slice(firstRentalDay, returnDay + 1);
     const billableDays = Math.max(6, rentalDays.length);
     const pickupPeople = days[firstRentalDay].people;
@@ -112,13 +120,15 @@ function estimateBudget(route, selected, days) {
     if (overland) {
       const driverDays = days.filter(d => d.legs.some(l => l.type === 'road' && angolanStops.has(l.a)));
       add('Auto con autista in Angola e raccordo al confine', driverDays.reduce((sum,d)=>sum+240/d.people,0));
+    }
+    if (carAtCape) {
       add('Riconsegna a Città del Capo · in '+returnPeople, localToEuro(13500) / returnPeople);
       const crossing = days.find(d => d.legs.some(l => l.b === 'springbok'));
       add('Autorizzazione transfrontaliera e oneri · in '+crossing.people, 150 / crossing.people);
     }
     if (route === 'angola' || overland) add('Consegna a Ondangwa · in '+pickupPeople, 500 / pickupPeople);
   }
-  const fuel = fuelByCountry(route, days);
+  const fuel = fuelByCountry(carAtCape ? 'overland' : overland ? 'angola' : route, days);
   for (const row of fuel) {
     if (row.kind === 'rental') add('Gasolio · ' + dieselRates[row.country].name+' · in '+row.people, row.perPerson);
   }
@@ -143,21 +153,39 @@ function estimateBudget(route, selected, days) {
   const parkForSite = {etosha:'Etosha', sossusvlei:'Namib', sesriem:'Namib', fish:'Canyon', waterberg:'Waterberg'};
   let parkCost = 0;
   const parkDays = days.reduce((count, d) => {
-    const parks = new Set(d.sites.map(s => parkForSite[s]).filter(Boolean));
+    const parks = new Set((d.parkSites || d.sites).map(s => parkForSite[s]).filter(Boolean));
     if (d.legs.some(l => l.a === 'halali' && (l.b === 'waterberg' || l.b === 'namutoni'))) parks.add('Etosha');
     parkCost += parks.size * (280 + 60 / d.people);
     return count + parks.size;
   }, 0);
   if (parkDays) add('Parchi namibiani · ' + parkDays + ' giorni stimati', localToEuro(parkCost));
-  if (sites.includes('quiver')) add('Quivertree e Giant’s Playground · accantonamento', localToEuro(250));
-  if (sites.includes('sossusvlei')) add('Navetta per le dune', localToEuro(180));
-  if (sites.includes('okonjima')) add('Tracking del leopardo', localToEuro(1600));
-  if (sites.includes('sandwich')) add('Sandwich Harbour · riferimento 2026', localToEuro(3095));
+  const visitFees={
+    quiver:['Quivertree e Giant’s Playground · accantonamento',250],
+    sossusvlei:['Navetta per le dune',180], okonjima:['Tracking del leopardo',1600],
+    sandwich:['Sandwich Harbour · riferimento 2026',3095]
+  };
+  for(const [id,[label,fee]] of Object.entries(visitFees)){
+    const count=sites.filter(site=>site===id).length;
+    if(count)add(label+(count>1?' × '+count:''),localToEuro(fee*count));
+  }
   if (!landOnly) {
     add('Trasferimenti urbani e aeroportuali · ipotesi', 100);
-    add('Funivia, Boulders e Cape Point', localToEuro(475 + 282 + 592));
-    if (!overland) add('Trasporti sulla penisola del Capo · ipotesi', 90);
-    if (!overland) add('Terza giornata al Capo · riferimento Robben Island', localToEuro(600));
+    const capeDays=days.filter(d=>d.capeChoice);
+    if(capeDays.length){
+      for(const d of capeDays){
+        if(d.capeChoice==='table') add('Funivia di Table Mountain',localToEuro(475));
+        if(d.capeChoice==='peninsula'){
+          if(d.capePoint) add('Cape Point',localToEuro(592));
+          if(d.boulders) add('Boulders Beach',localToEuro(282));
+        }
+        if(d.capeChoice==='robben') add('Robben Island',localToEuro(600));
+        if(!carAtCape && d.legs.length) add('Trasporto locale · '+d.title,90);
+      }
+    }else{
+      add('Funivia, Boulders e Cape Point', localToEuro(475 + 282 + 592));
+      if (!carAtCape) add('Trasporti sulla penisola del Capo · ipotesi', 90);
+      if (!carAtCape) add('Terza giornata al Capo · riferimento Robben Island', localToEuro(600));
+    }
   }
   if (route === 'angola') add('Escursioni da Lubango e trasferimento di frontiera · ipotesi', 150);
   const total = items.reduce((sum, item) => sum + item.amount, 0);
@@ -178,7 +206,7 @@ function budgetSourcesHtml(route) {
   const flightList = Object.values(airFares).map(([price, title, method, url]) =>
     '<li>' + title + ' · ' + price.toLocaleString('it-IT') + ' €. ' + link(method,url) + '</li>').join('');
   return '<h3>Come leggere la stima</h3><p>Verifica del 29 novembre 2026 per febbraio–marzo 2027. Importi in euro per adulto. Ogni voce è arrotondata prima della somma. Biglietti, camere e mezzo richiedono conferma sulle stesse date.</p>' +
-    (route==='overland'?'<h3>'+presets.overland.name+'</h3><p>Per i quattro giorni di strada in Angola, compreso il raccordo per Ondangwa, ipotizziamo 240 € al giorno per gruppo con autista e carburante. Il 4×4 namibiano è conteggiato dal ritiro a Ondangwa alla partenza da Città del Capo. Usiamo il riferimento di 13.500 N$ per la riconsegna al Capo e accantoniamo 150 € per gruppo per gli oneri transfrontalieri. Richiedere un preventivo unico che confermi ritiro, copertura in Sudafrica e riconsegna. Le notti di transito in Angola e Sudafrica sono stimate a 45 € per adulto. '+link('Riconsegne Advanced Car Hire','https://www.advancedcarhire.com/one-way-fees/')+'.</p>':'') +
+    (route==='overland'?'<h3>'+presets.overland.name+'</h3><p>Per le giornate di trasferimento su strada in Angola, compreso il raccordo per Ondangwa, ipotizziamo 240 € al giorno per gruppo con autista e carburante. Il 4×4 è conteggiato dal ritiro a Ondangwa alla riconsegna prevista dalle tratte selezionate. Se proseguite su strada in Sudafrica usiamo 13.500 N$ per la riconsegna al Capo e 150 € per gruppo per gli oneri transfrontalieri. Richiedere un preventivo unico che confermi ritiro, copertura in Sudafrica e riconsegna. Le notti di transito in Angola e Sudafrica sono stimate a 45 € per adulto. '+link('Riconsegne Advanced Car Hire','https://www.advancedcarhire.com/one-way-fees/')+'.</p>':'') +
     '<h3>Voli di sola andata</h3><ul>' + flightList + '</ul><p>Le medie riflettono le vendite storiche degli intermediari. Per Lubango usiamo un prezzo osservato. Bagagli acquistati a parte, scelta del posto e differenze da biglietti multidestinazione sono esclusi.</p>' +
     '<h3>Fuoristrada e carburante</h3><p>Hilux attrezzato per 3–5 persone. Media semplice di due categorie Asco, Budget VTT e standard T. Fino al 14 marzo 2027 costano 93 e 120 € al giorno per veicolo, quindi usiamo 106,50 €. Dal 15 marzo il riferimento sale a 116 € (102 e 130 €). Il totale usa la prima fascia. Contiamo i giorni di calendario dal ritiro alla riconsegna inclusi, con almeno sei giorni per applicare il listino. Confermare orari, quinto letto e capacità bagagli. ' +
     link('Listino Asco 2027','https://www.ascocarhire.com/rates-2027.html') + '.</p>' +

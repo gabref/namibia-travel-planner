@@ -1,0 +1,184 @@
+'use strict';
+
+// A branch always has a complete continuation. Separate scopes keep a short
+// extension or the PDF reference out of the full-trip price comparison.
+function tripScope(id) {
+  return ['friends','upington'].includes(id) ? id : 'full';
+}
+function dayKey(d) {
+  return [d.title, d.night, ...d.legs.map(l=>[l.type,l.a,...l.via,l.b].join('/'))].join('|');
+}
+const branches = [];
+for (const [id, preset] of Object.entries(presets)) {
+  for (let mask=0; mask < 2 ** preset.options.length; mask++) {
+    const choices=preset.options.filter((_,i)=>mask & (1 << i));
+    const base=itinerary(id,choices);
+    branches.push({id,choices,base,keys:base.map(dayKey)});
+  }
+}
+function activeBranch(id, choices) {
+  return branches.find(b=>b.id===id && b.choices.length===choices.length && b.choices.every(k=>choices.includes(k)));
+}
+function branchLabel(b,index) {
+  const d=b.base[index];
+  const starts=d.legs[0]?.a;
+  // Show the common destination when a multi-day drive replaces one flight.
+  if (starts==='luanda' && d.legs[0].type==='road') {
+    const end=b.base.findIndex((day,i)=>i>=index && day.night==='Lubango');
+    if(end>=index)return 'Auto · Luanda → Lubango ('+(end-index+1)+' giorni, via '+d.night+')';
+  }
+  if (['windhoek','upington','walvis'].includes(starts) && d.legs[0].type==='road' &&
+      ['Keetmanshoop','Augrabies Falls Rest Camp','Windhoek'].includes(d.night)) {
+    const end=b.base.findIndex((day,i)=>i>=index && day.night==='Città del Capo');
+    if(end>=index)return 'Auto · '+places[starts][0]+' → Città del Capo ('+(end-index+1)+' giorni)';
+  }
+  return travelLabel(d);
+}
+function travelLabel(d) {
+  if (!d.legs.length) return d.title;
+  const first=d.legs[0], last=d.legs.at(-1);
+  if (first.a===last.b) return d.title+' · da '+places[first.a][0];
+  const mode=first.type==='flight'?'Aereo':'Auto';
+  return mode+' · '+places[first.a][0]+' → '+places[last.b][0];
+}
+// Prefer a continuation that retains the traveller's other choices and stops.
+function continuations(current, index, candidates) {
+  const variants=new Map();
+  for (const b of candidates) {
+    const key=b.keys[index];
+    if (!key) continue;
+    const score=(current.id===b.id ? 100 : 0) +
+      b.keys.slice(index+1).filter(k=>current.keys.slice(index+1).includes(k)).length -
+      b.choices.filter(k=>!current.choices.includes(k)).length;
+    const prior=variants.get(key);
+    if (!prior || score>prior.score || b===current) {
+      variants.set(key,{branch:b,score:b===current?Infinity:score});
+    }
+  }
+  return Array.from(variants.values(),v=>v.branch);
+}
+
+const capeActivities={
+  free:'Giornata libera', table:'Table Mountain in funivia',
+  peninsula:'Penisola del Capo', robben:'Traghetto e visita a Robben Island',
+  vineyards:'Escursione a Franschhoek'
+};
+const capeDefaults={
+  'Table Mountain e la città':'table', 'La Penisola del Capo':'peninsula',
+  'I vigneti di Franschhoek':'vineyards','Giornata a Città del Capo':'free',
+  'Robben Island o i vigneti':'robben'
+};
+const visitLabels={
+  luanda:'Visita alla Betel', etosha:'Safari e pozze di Etosha',
+  sandwich:'Tour a Sandwich Harbour', sossusvlei:'Passeggiata a Deadvlei',
+  okonjima:'Tracking del leopardo', walvis:'Laguna e saline', spitzkoppe:'Arco di Spitzkoppe',
+  quiver:'Quivertree e Giant’s Playground', sesriem:'Visita a Sesriem', fish:'Belvedere del canyon',
+  waterberg:'Passeggiata sul plateau', swakopmund:'Passeggiata a Swakopmund',
+  leba:'Belvedere di Serra da Leba', tundavala:'Belvedere di Tundavala',
+  augrabies:'Belvedere delle cascate', springbok:'Passeggiata a Springbok', windhoek:'Visita in città'
+};
+const visitPoints={sossusvlei:'vlei',spitzkoppe:'spitz',swakopmund:'swakop',fish:'canyon'};
+// These out-and-back drives serve the visit only. A road needed to reach the
+// next camp stays on the map even if a passenger skips a visit along the way.
+const visitDetours={sandwich:'sandwich',sossusvlei:'vlei',leba:'leba',tundavala:'tundavala',fish:'canyon'};
+function visitKeys(d) {
+  return d.sites.filter(k=>Object.hasOwn(visitLabels,k) && (k!=='luanda'||d.title.includes('Betel')));
+}
+function dayToken(d, prior) {
+  const stem=d.title.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'');
+  const count=(prior.get(stem)||0)+1;
+  prior.set(stem,count);
+  return stem+'-'+count;
+}
+function isVisitEnabled(edits, key, minimal) {
+  return Object.hasOwn(edits,key) ? edits[key]==='1' : !minimal;
+}
+
+function composeCape(d, token, edits, minimal) {
+  const defaultChoice=capeDefaults[d.title];
+  const choice=Object.hasOwn(capeActivities,edits[token]) ? edits[token] : minimal?'free':defaultChoice;
+  const capePoint=isVisitEnabled(edits,token+'.point',false);
+  const boulders=isVisitEnabled(edits,token+'.boulders',false);
+  let legs=[], points=[], body='';
+  if (choice==='table') {
+    points=['table']; body='Funivia di Table Mountain, con orario da confermare in base al meteo.';
+  } else if (choice==='robben') {
+    points=['robben']; body='Traghetto dal Waterfront e visita dell’isola. Prenotate la fascia oraria.';
+  } else if (choice==='vineyards') {
+    legs=capeStay(true,true)[2].legs; body='Andata e ritorno a Franschhoek. Eventuali degustazioni sono da quotare.';
+  } else if (choice==='peninsula') {
+    if (capePoint && boulders) legs=capeStay(false,false)[1].legs;
+    else if (capePoint) legs=[road('cape','capepoint',68,105,undefined,['chapmans']),road('capepoint','cape',68,105,undefined,['chapmans'])];
+    else if (boulders) legs=[road('cape','boulders',45,65,null),road('boulders','cape',45,65,null)];
+    body=legs.length?'Escursione dalla città con rientro in giornata.':'Giornata in città senza uscite sulla penisola.';
+  } else body='Giornata libera a Città del Capo.';
+  return {...d,title:capeActivities[choice],body,legs,points,token,capeChoice:choice,capePoint,boulders,visits:[]};
+}
+function composeStop(d,token,edits,minimal) {
+  const visits=visitKeys(d).map(id=>({id,label:visitLabels[id],on:isVisitEnabled(edits,token+'.'+id,minimal)}));
+  const skipped=visits.filter(v=>!v.on).map(v=>v.id);
+  const detours=new Set(skipped.map(id=>visitDetours[id]).filter(Boolean));
+  const legs=d.legs.filter(l=>!detours.has(l.a) && !detours.has(l.b));
+  const sites=d.sites.filter(id=>!skipped.includes(id));
+  const points=visits.filter(v=>v.on).map(v=>{
+    if (v.id==='etosha') {
+      const local=legs.flatMap(l=>[l.b,l.a]).find(id=>['namutoni','etosha','halali'].includes(id));
+      return local || (d.night.includes('Namutoni') ? 'namutoni' : d.night.includes('Halali') ? 'halali' : 'etosha');
+    }
+    return visitPoints[v.id] || v.id;
+  });
+  // Entry is still needed when sleeping in or driving through a park.
+  const parkSites=[...sites,...d.sites.filter(id=>['etosha','waterberg','fish'].includes(id) ||
+    (id==='sesriem' && d.night.includes('Sesriem')))];
+  const title=skipped.length ? (legs.length ? travelLabel({...d,legs}) : 'Sosta a '+d.night) : d.title;
+  const remaining=visits.filter(v=>v.on).map(v=>v.label);
+  const body=skipped.length ? (remaining.length?'In programma · '+remaining.join(', ')+'. ':'')+
+    (legs.length?'Seguite le tratte indicate fino alla sosta della giornata.':'Tempo libero sul posto.') : d.body;
+  return {...d,token,title,body,visits,points,parkSites,legs,sites};
+}
+function composeDays(branch, edits={}, minimal=false) {
+  const prior=new Map();
+  const planned=branch.base.map(d=>{
+    const token=dayToken(d,prior);
+    if (Object.hasOwn(capeDefaults,d.title)) return composeCape(d,token,edits,minimal);
+    return composeStop(d,token,edits,minimal);
+  });
+  const withStays=[];
+  planned.forEach((d,index)=>{
+    const canStay=index<branch.base.length-1 && d.night!=='In viaggio' &&
+      (branch.id!=='airport' || d.groupDay===11 || d.people===3);
+    const stayKey=d.token+'.stay';
+    withStays.push({...d,baseIndex:index,canStay,staying:canStay && edits[stayKey]==='1'});
+    if(canStay && edits[stayKey]==='1'){
+      const token=d.token+'-extra';
+      const local=day('Giornata libera','Una giornata in più prima della prossima tappa.',d.night);
+      if(d.night==='Walvis Bay'){
+        local.sites=['walvis','sandwich'];
+        local.legs=sandwichLegs();
+      }else if(d.night.includes('Sesriem')){
+        local.sites=['sossusvlei'];
+        local.legs=[road('sesriem','vlei',65,95,'deadvlei'),road('vlei','sesriem',65,95,'deadvlei')];
+      }else if(/Okaukuejo|Halali|Namutoni/.test(d.night))local.sites=['etosha'];
+      else if(d.night==='Okonjima')local.sites=['okonjima'];
+      else if(d.night==='Windhoek')local.sites=['windhoek'];
+      let extra=composeStop(local,token,edits,true);
+      if(d.night==='Città del Capo') extra=composeCape({...local,title:'Giornata a Città del Capo'},token,edits,minimal);
+      if(/Okaukuejo|Halali|Namutoni/.test(d.night))extra.parkSites=['etosha'];
+      if(d.night.includes('Sesriem'))extra.parkSites=['sesriem'];
+      withStays.push({...extra,extra:true,baseIndex:index,stayKey});
+    }
+  });
+  return assignTravellers(branch.id,withStays);
+}
+function leastExpensive(scope, ownCar) {
+  let best=null;
+  for (const b of branches) {
+    if (tripScope(b.id)!==scope || (!ownCar && b.id==='airport')) continue;
+    // Optional paid visits and detours have non-negative costs. Omitting them
+    // gives the minimum for this branch, including shared fuel and park entry.
+    const days=composeDays(b,{},true);
+    const {total}=estimateBudget(b.id,b.choices,days);
+    if (!best || total<best.total) best={branch:b,total};
+  }
+  return best;
+}
