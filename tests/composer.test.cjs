@@ -96,10 +96,10 @@ check('Calendario Luanda–Lubango, tre giorni interi e arrivo vincolato al Capo
     assert(ds[0].night==='Luanda' && ds[arrival-1].people===3);
     const rental=ds.filter(d=>d.angolaRental);
     const costs=estimateBudget(b.id,b.choices,ds);
-    assert.equal(costs.items.some(i=>i.label.includes('Riconsegna a Lubango')),start!=='air3');
+    assert.equal(costs.items.some(i=>i.label.includes('Riconsegna a Lubango')),!start.startsWith('air'));
     assert.equal(costs.items.some(i=>i.label.includes('Visto Namibia')),exit==='nam');
-    if(start==='air3'){
-      assert.equal(ds[2].legs[0].b,'lubango');
+    if(start.startsWith('air')){
+      assert.equal(ds[Number(start.slice(-1))-1].legs[0].b,'lubango');
       assert.equal(rental.length,0);
     }else{
       assert.equal(ds.indexOf(rental[0])+1,start==='road2'?2:3);
@@ -123,3 +123,44 @@ check('Andata in giornata via Parigi con un solo biglietto e prima notte a Luand
     assert.match(flight.time,/Air France.*2 h.*Parigi.*in giornata/);
     assert.equal(estimateBudget(b.id,b.choices,days).items.filter(i=>i.label.includes('Roma → Parigi → Luanda')).length,1);
   }`);
+
+check('Ogni data proposta prima del Capo mantiene la tratta e rispetta la finestra di arrivo', `
+  for(const b of branches.filter(b=>b.id==='lubango')){
+    const ds=composeDays(b), arrival=ds.findIndex(d=>d.splitFrom);
+    for(let i=1;i<=arrival;i++){
+      if(!ds[i].legs.length)continue;
+      for(const [date,move] of transferDateChoices(b,ds,i)){
+        const next=move.branch.base;
+        assert.equal(transferKey(next[date-1]),transferKey(ds[i]));
+        assert.equal(next.filter(d=>d.lubangoService).length,3);
+        const split=next.findIndex(d=>d.splitFrom);
+        assert(split>=9 && split<=11);
+        assert.equal(next.filter(d=>d.people===5).length,split);
+      }
+    }
+  }
+`);
+check('Spostare una partenza di più notti aggiorna budget e consente il ripristino', `
+  const b=activeBranch('upington',['campDrive']);
+  const before=composeDays(b), day=before[1];
+  const later=transferDateChoices(b,before,1).get(5);
+  const delayed=composeDays(b,later.changes);
+  assert.equal(delayed[4].token,day.token);
+  assert.equal(delayed.filter(d=>d.extra).length,3);
+  assert(estimateBudget(b.id,b.choices,delayed).total>estimateBudget(b.id,b.choices,before).total);
+  const earlier=transferDateChoices(b,delayed,4).get(2);
+  const restored=composeDays(b,{...later.changes,...earlier.changes});
+  assert.deepEqual(restored,before);
+`);
+check('Anticipare e ripristinare il ritorno aggiorna attività e pernottamenti al Capo', `
+  const b=activeBranch('lubango',presets.lubango.defaults);
+  const ds=composeDays(b), i=ds.findIndex(d=>d.legs.some(l=>l.b==='rome'));
+  const move=transferDateChoices(b,ds,i).get(i-2);
+  const early=composeDays(b,move.changes);
+  assert.equal(early[i-3].legs[0].b,'rome');
+  assert.equal(early.filter(d=>d.capeChoice).length,0);
+  const budget=estimateBudget(b.id,b.choices,early);
+  assert(!budget.items.some(item=>item.label.includes('Funivia')));
+  const back=transferDateChoices(b,early,i-3).get(i+1);
+  assert.deepEqual(composeDays(b,{...move.changes,...back.changes}),ds);
+`);

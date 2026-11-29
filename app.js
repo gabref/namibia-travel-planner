@@ -39,7 +39,7 @@ function readState(){
  edits={}; minimal=q.get('min')==='1'; ownCar=q.get('car')==='1';
  for(const pair of (q.get('ed')||'').slice(0,12000).split(',')){
    const [key,value]=pair.split('~');
-   if(/^[a-z0-9.-]{1,100}$/.test(key) && ['0','1',...Object.keys(capeActivities)].includes(value)) edits[key]=value;
+   if(/^[a-z0-9.-]{1,100}$/.test(key) && ((key.endsWith('.stay') || key==='shorter-cape') ? value==='0' || stayCount(value)>0 : ['0','1',...Object.keys(capeActivities)].includes(value))) edits[key]=value;
  }
  satellite=q.get('sat')==='1';
  whole=route!=='friends'&&(!q.has('area')||q.get('area')==='all');
@@ -47,6 +47,8 @@ function readState(){
  const tokens=q.has('t')?q.get('t').split(','):presets[route].defaults;
  if(route==='lubango'){
    const requested=lubangoFields.map(f=>tokens.find(k=>Object.hasOwn(f.values,k)));
+   const allocation=tokens.find(k=>/^n[0-9-]+$/.test(k));
+   if(allocation)requested.push(allocation);
    selected=activeBranch(route,requested)?requested:[...presets.lubango.defaults];
  }else selected=presets[route].options.filter(k=>tokens.includes(k));
  retainKeetExit(keetExit(tokens));
@@ -352,7 +354,7 @@ function renderComposer(current) {
  get('lubango-fields').hidden=route!=='lubango';
  if(route==='lubango'){
    get('lubango-selects').innerHTML=lubangoFields.map((field,i)=>{
-     const disabled=selected[0]==='air3' && (i===1||i===2);
+     const disabled=selected[0].startsWith('air') && (i===1||i===2);
      return '<label>'+field.label+'<select data-lubango="'+i+'" '+(disabled?'disabled':'')+'>'+ (disabled?'<option>Si vola direttamente a Lubango</option>':Object.entries(field.values).map(([id,name])=>'<option value="'+id+'" '+(selected[i]===id?'selected':'')+'>'+name+'</option>').join(''))+'</select></label>';
    }).join('');
    const first=days.findIndex(d=>d.lubangoService)+1;
@@ -401,8 +403,20 @@ function renderComposer(current) {
    }
    const km=d.legs.reduce((n,l)=>n+(l.km||0),0);
    const metric=[km?fmt.format(km)+' km in auto':'',...d.legs.filter(l=>l.type==='flight').map(l=>l.via.length?l.time:l.time+' in volo')].filter(Boolean).join(' · ');
-   const stay=d.canStay?checks(d.token+'.stay','Una notte in più qui',d.staying):'';
-   return '<li class="compose-day"'+(firstChoice===i?' id="prima-scelta"':'')+'><div class="compose-date"><b>Giorno '+(i+1)+'</b><small>'+d.people+' persone'+(d.groupDay===(route==='lubango'?days.findIndex(day=>day.splitFrom):11)?' · ultimo giorno insieme':d.splitFrom?' · la coppia riparte':'')+'</small>'+stay+'</div>'+compare+'<div class="compose-columns"><div><span class="column-caption">Tragitto</span>'+transport+(metric?'<small>'+esc(metric)+'</small>':'')+'</div><div><span class="column-caption">Attività</span>'+activity+'</div></div></li>';
+   const stay=d.canStay?checks(d.token+'.stay',d.staying>1?d.staying+' notti in più qui':'Una notte in più qui',d.staying):'';
+   let move='';
+   if(i>0 && d.legs.length){
+     const choices=transferDateChoices(current,days,i);
+     if(choices.size>1){
+       const options=Array.from(choices).sort(([a],[b])=>a-b).map(([date,choice])=>{
+         return '<option value="'+date+'" '+(date===i+1?'selected':'')+'>G'+date+(choice.detail?' · '+esc(choice.detail):'')+'</option>';
+       });
+       move='<label class="move-transfer">Sposta al giorno<select data-move="'+i+'" aria-label="Sposta '+esc(label)+' al giorno">'+options.join('')+'</select></label><span class="move-result" role="status"></span>';
+     }else if(!d.extra){
+       move='<small class="move-limit">G'+(i+1)+' è l’unico giorno compatibile con queste tappe.</small>';
+     }
+   }
+   return '<li class="compose-day"'+(firstChoice===i?' id="prima-scelta"':'')+'><div class="compose-date"><b>Giorno '+(i+1)+'</b><small>'+d.people+' persone'+(d.groupDay===(route==='lubango'?days.findIndex(day=>day.splitFrom):11)?' · ultimo giorno insieme':d.splitFrom?' · la coppia riparte':'')+'</small>'+stay+'</div>'+compare+'<div class="compose-columns"><div><span class="column-caption">Tragitto</span>'+transport+(metric?'<small>'+esc(metric)+'</small>':'')+move+'</div><div><span class="column-caption">Attività</span>'+activity+'</div></div></li>';
  });
  get('compose-days').innerHTML=markup.join('');
  get('jump-choice').hidden=firstChoice<2;
@@ -420,7 +434,24 @@ function updateComposition(control) {
  saveState(); render();
  get('compose-days').querySelector('['+focusAttribute+'="'+CSS.escape(focusKey)+'"]')?.focus({preventScroll:true});
 }
-get('compose-days').onchange=e=>updateComposition(e.target);
+get('compose-days').onchange=e=>{
+ const control=e.target;
+ if(!control.hasAttribute('data-move')){updateComposition(control);return;}
+ const from=Number(control.dataset.move),to=Number(control.value);
+ const choice=transferDateChoices(activeBranch(route,selected),days,from).get(to);
+ if(!choice || to===from+1)return;
+ const label=travelLabel(days[from]);
+ selected=[...choice.branch.choices];
+ Object.assign(edits,choice.changes);
+ get('minimum-result').textContent='';
+ saveState();render();
+ const row=get('compose-days').children[to-1];
+ const message=label+' spostato da G'+(from+1)+' a G'+to+'.';
+ const status=row.querySelector('.move-result') || get('minimum-result');
+ status.textContent=message;
+ row.querySelector('[data-move]')?.focus({preventScroll:true});
+ row.scrollIntoView({block:'nearest'});
+};
 get('compose-days').onclick=e=>{
  const button=e.target.closest('[data-travel]');
  if(!button)return;
@@ -434,17 +465,18 @@ get('lubango-selects').onchange=e=>{
  // Keep the other stops where possible. An earlier arrival can require the air connection.
  const weights=[32,16,8,4,2];
  const matching=branches.filter(b=>b.id==='lubango' && b.choices[index]===value);
- const score=b=>b.choices.reduce((sum,k,i)=>sum+(k===prior[i]?weights[i]:0),0);
+ const score=b=>weights.reduce((sum,weight,i)=>sum+(b.choices[i]===prior[i]?weight:0),0)+(b.choices[5]===prior[5]?0.5:0);
  const best=matching.reduce((a,b)=>score(b)>score(a)?b:a);
  selected=[...best.choices];saveState();render();
- const changes=lubangoFields.flatMap((field,i)=>i!==index && prior[i]!==selected[i] && !(selected[0]==='air3' && (i===1||i===2))?[field.label+' · '+field.values[selected[i]]]:[]);
+ const changes=lubangoFields.flatMap((field,i)=>i!==index && prior[i]!==selected[i] && !(selected[0].startsWith('air') && (i===1||i===2))?[field.label+' · '+field.values[selected[i]]]:[]);
  get('minimum-result').textContent=changes.length?'Per rispettare il calendario cambia anche questa parte del viaggio. '+changes.join('. '):'';
  get('lubango-selects').querySelector('[data-lubango="'+index+'"]').focus({preventScroll:true});
 };
 get('own-car').onchange=e=>{ownCar=e.target.checked;get('minimum-result').textContent='';saveState();};
 get('minimize').onclick=()=>{
- const best=leastExpensive(tripScope(route),ownCar,route==='lubango'?selected[4]:null);
- route=best.branch.id;selected=[...best.branch.choices];edits={};minimal=true;
+ const shorterCape=edits['shorter-cape'] || '0';
+ const best=leastExpensive(tripScope(route),ownCar,route==='lubango'?selected[4]:null,shorterCape);
+ route=best.branch.id;selected=[...best.branch.choices];edits=shorterCape==='0'?{}:{'shorter-cape':shorterCape};minimal=true;
  saveState();render();
  get('minimum-result').textContent='Combinazione più economica tra quelle disponibili · '+euro.format(best.total)+' stimati a persona. Puoi modificare qualsiasi scelta qui sotto.';
 };

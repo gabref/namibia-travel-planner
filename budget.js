@@ -218,7 +218,7 @@ function estimateBudget(route, selected, days) {
         if(d.capeChoice==='robben') add('Robben Island',localToEuro(600));
         if(!carAtCape && d.legs.length) add('Trasporto locale · '+d.title,90);
       }
-    }else{
+    }else if(!days.some(d=>d.token)){
       add('Funivia, Boulders e Cape Point', localToEuro(475 + 282 + 592));
       if (!carAtCape) add('Trasporti sulla penisola del Capo · ipotesi', 90);
       if (!carAtCape) add('Terza giornata al Capo · riferimento Robben Island', localToEuro(600));
@@ -229,7 +229,7 @@ function estimateBudget(route, selected, days) {
   const note = landOnly
     ? 'Circuito di riferimento del PDF. Simulazione per cinque sul posto, senza voli internazionali.'
     : 'Quota per uno di voi tre, da Roma a Roma. A Luanda si unisce la coppia. Le spese del veicolo seguono il numero di presenti per giornata. Il rientro separato della coppia a Luanda è da organizzare e quotare a parte.';
-  if(compact)return {total,items,fuel,note:'Stima per uno di voi tre, compresi i voli Roma–Luanda e Città del Capo–Roma. I giorni si contano dall’arrivo a Luanda. Il viaggio separato della coppia è da quotare a parte.'+(selected.includes('air3')?'':' Il supplemento di riconsegna del 4×4 è provvisorio. Richiedete conferma scritta per cinque posti, disponibilità e prezzo Luanda–Lubango.')};
+  if(compact)return {total,items,fuel,note:'Stima per uno di voi tre, compresi i voli Roma–Luanda e Città del Capo–Roma. I giorni si contano dall’arrivo a Luanda. Il viaggio separato della coppia è da quotare a parte.'+(selected[0]?.startsWith('air')?'':' Il supplemento di riconsegna del 4×4 è provvisorio. Richiedete conferma scritta per cinque posti, disponibilità e prezzo Luanda–Lubango.')};
   return {total, items, note:route === 'airport' ? note+' Stima con auto già disponibile per cinque. Comprende il gasolio di andata in Angola e Namibia. Permessi del mezzo, copertura oltreconfine ed eventuale noleggio sono da quotare.' : note, fuel};
 }
 

@@ -9,7 +9,7 @@ Dalla radice del clone, eseguire `python -m http.server 8000 --bind 127.0.0.1` e
 
 Il programma iniziale conta G1 all’arrivo a Luanda, tre giornate intere di predicazione a Lubango e arrivo al Capo a G10, G11 o G12. Le combinazioni ammissibili e il calendario di questo programma sono in `lubango.js`.
 
-Da **Componi il viaggio**, ogni giornata propone le continuazioni compatibili con le tappe già percorse. Le scelte di trasporto, le visite e le notti aggiunte si salvano nel link condivisibile. **Configura il più economico** confronta le stime per viaggi della stessa portata. L’ipotesi con auto disponibile a Luanda si può includere nel confronto dei viaggi completi.
+Da **Componi il viaggio**, ogni giornata propone le continuazioni compatibili con le tappe già percorse. Il controllo **Sposta al giorno** mostra le date compatibili per ogni trasferimento. Nel programma di Lubango ridistribuisce le soste rispettando i tre giorni di predicazione e la finestra G10–G12. Le scelte di trasporto, le date, le visite e le notti aggiunte si salvano nel link condivisibile. **Configura il più economico** confronta le stime per viaggi della stessa portata. L’ipotesi con auto disponibile a Luanda si può includere nel confronto dei viaggi completi.
 
 In `composer.js` le varianti partono dai programmi di `travel.js`. Il budget e la mappa leggono le stesse giornate composte. Per eseguire le verifiche del configuratore, usare `node --test tests/composer.test.cjs`.
 

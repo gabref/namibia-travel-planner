@@ -153,6 +153,10 @@ function composeStop(d,token,edits,minimal) {
     (legs.length?'Seguite le tratte indicate fino alla sosta della giornata.':'Tempo libero sul posto.') : d.body;
   return {...d,token,title,body,visits,points,parkSites,legs,sites};
 }
+// The .stay key in older shared links stores "1" for one extra night.
+function stayCount(value){
+  return /^([1-9]|[12][0-9]|30)$/.test(value) ? Number(value) : 0;
+}
 function composeDays(branch, edits={}, minimal=false) {
   const prior=new Map();
   const planned=branch.base.map(d=>{
@@ -160,14 +164,19 @@ function composeDays(branch, edits={}, minimal=false) {
     if (Object.hasOwn(capeDefaults,d.title)) return composeCape(d,token,edits,minimal);
     return composeStop(d,token,edits,minimal);
   });
+  const capeDays=planned.filter(d=>d.capeChoice);
+  const skip=Math.min(stayCount(edits['shorter-cape']),capeDays.length);
+  const omitted=new Set(capeDays.slice(capeDays.length-skip));
   const withStays=[];
   planned.forEach((d,index)=>{
+    if(omitted.has(d))return;
     const canStay=(branch.id!=='lubango' || index>=Number(branch.choices[4].slice(1))-1) && index<branch.base.length-1 && d.night!=='In viaggio' &&
       (branch.id!=='airport' || d.groupDay===11 || d.people===3);
     const stayKey=d.token+'.stay';
-    withStays.push({...d,baseIndex:index,canStay,staying:canStay && edits[stayKey]==='1'});
-    if(canStay && edits[stayKey]==='1'){
-      const token=d.token+'-extra';
+    const staying=canStay?stayCount(edits[stayKey]):0;
+    withStays.push({...d,baseIndex:index,canStay,staying});
+    for(let n=1;n<=staying;n++){
+      const token=d.token+'-extra'+(n===1?'':'-'+n);
       const local=day('Giornata libera','Una giornata in più prima della prossima tappa.',d.night);
       if(d.night==='Walvis Bay'){
         local.sites=['walvis','sandwich'];
@@ -187,16 +196,110 @@ function composeDays(branch, edits={}, minimal=false) {
   });
   return assignTravellers(branch.id,withStays);
 }
-function leastExpensive(scope, ownCar, arrivalTarget) {
+function leastExpensive(scope, ownCar, arrivalTarget, shorterCape='0') {
   let best=null;
   for (const b of branches) {
     if (arrivalTarget && scope==='lubango' && !b.choices.includes(arrivalTarget)) continue;
     if (tripScope(b.id)!==scope || (!ownCar && b.id==='airport')) continue;
     // Optional paid visits and detours have non-negative costs. Omitting them
     // gives the minimum for this branch, including shared fuel and park entry.
-    const days=composeDays(b,{},true);
+    const days=composeDays(b,{'shorter-cape':shorterCape},true);
     const {total}=estimateBudget(b.id,b.choices,days);
     if (!best || total<best.total) best={branch:b,total};
   }
   return best;
+}
+
+function transferKey(day){
+  return day.legs.map(l=>[l.type,l.a,...l.via,l.b].join('/')).join('|');
+}
+
+// Rank only schedules that contain the same transfers in the same order.
+// Among equivalent dates keep as many of the other departures as possible.
+function lubangoMoveChoices(current,index){
+  const key=transferKey(current.base[index]);
+  const moves=new Map();
+  const [start,coast,benguela,exit,target]=current.choices;
+  const transfers=b=>b.base.slice(0,Number(b.choices[4].slice(1)))
+    .flatMap((d,i)=>d.legs.length?[{key:transferKey(d),index:i}]:[]);
+  const original=transfers(current);
+  for(const b of branches){
+    if(b.id!=='lubango')continue;
+    const [departure,beach,stop,onward,arrival]=b.choices;
+    if(departure.startsWith('air')!==start.startsWith('air') || beach!==coast || exit!==onward ||
+       (stop==='skipMinistry')!==(benguela==='skipMinistry'))continue;
+    const other=transfers(b);
+    const match=other.find(d=>d.key===key);
+    if(!match || other.length!==original.length || other.some((d,i)=>d.key!==original[i].key))continue;
+    const date=match.index+1;
+    const delta=other.reduce((sum,d,i)=>sum+Math.abs(d.index-original[i].index),0);
+    const score=delta+(stop!==benguela?100:0)+(departure!==start?50:0)+(arrival!==target?25:0);
+    if(b!==current && moves.has(date) && moves.get(date).score<=score)continue;
+    const changed=lubangoFields.flatMap((field,i)=>b.choices[i]!==current.choices[i]?field.values[b.choices[i]]:[]);
+    moves.set(date,{branch:b,score:b===current?-1:score,detail:changed.join(' · ')});
+  }
+  return moves;
+}
+
+function transferDateChoices(branch,days,index){
+  const d=days[index];
+  const result=new Map([[index+1,{branch,detail:''}]]);
+  if(!index || !d.legs.length)return result;
+  if(d.capeChoice){
+    // Exchange two local outings while keeping the same nights and bookings.
+    days.forEach((other,i)=>{
+      if(i===index || !other.capeChoice || other.capeChoice===d.capeChoice)return;
+      const changes={};
+      for(const [from,to] of [[d,other],[other,d]]){
+        changes[to.token]=from.capeChoice;
+        changes[to.token+'.point']=from.capePoint?'1':'0';
+        changes[to.token+'.boulders']=from.boulders?'1':'0';
+      }
+      result.set(i+1,{branch,changes,detail:'Scambia con '+other.title});
+    });
+    return result;
+  }
+  if(d.extra)return result;
+  if(branch.id==='lubango' && d.baseIndex<Number(branch.choices[4].slice(1))){
+    return lubangoMoveChoices(branch,d.baseIndex);
+  }
+  // A round trip and its overnight stay move together. Remove added nights
+  // nearest to the departure first, or extend the stay at its point of origin.
+  const returning=d.legs.some(l=>l.a==='cape' && l.b==='rome');
+  const previous=days.slice(0,index).filter(day=>day.canStay && (!returning || day.night==='Città del Capo'));
+  let date=index+1;
+  const changes={};
+  for(const stop of previous.slice().reverse()){
+    for(let count=stop.staying;count>0;count--){
+      changes[stop.token+'.stay']=String(count-1);
+      result.set(--date,{branch,changes:{...changes},detail:'Riduci le notti aggiunte'});
+    }
+  }
+  const origin=previous.at(-1);
+  if(returning){
+    const included=previous.filter(day=>day.capeChoice);
+    const omitted=branch.base.filter(day=>Object.hasOwn(capeDefaults,day.title)).length-included.length;
+    const removed=[];
+    included.reverse().forEach((day,i)=>{
+      removed.push(day.title);
+      result.set(--date,{branch,changes:{...changes,'shorter-cape':String(omitted+i+1)},
+        detail:'Soggiorno più breve · togli '+removed.join(', ')});
+    });
+    for(let n=1;n<=omitted;n++){
+      result.set(index+1+n,{branch,changes:{'shorter-cape':String(omitted-n)},detail:'Ripristina '+n+(n===1?' giornata':' giornate')+' al Capo'});
+    }
+    if(omitted)return result;
+  }
+  if(origin && origin.baseIndex===d.baseIndex-1){
+    let available=30-origin.staying;
+    if(branch.id==='upington'){
+      const drop=days.findIndex(day=>day.endCar);
+      if(drop>=index)available=Math.min(available,sharedTripDays-drop-1);
+    }
+    for(let n=1;n<=available;n++){
+      result.set(index+1+n,{branch,changes:{[origin.token+'.stay']:String(origin.staying+n)},
+        detail:'+'+n+(n===1?' notte':' notti')+' a '+origin.night});
+    }
+  }
+  return result;
 }
