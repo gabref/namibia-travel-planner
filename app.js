@@ -1,40 +1,44 @@
 'use strict';
 const get = id => document.getElementById(id);
-const fmt = new Intl.NumberFormat('it-IT');
+const fmt = new Intl.NumberFormat('it-IT',{useGrouping:'always'});
 const hours = minutes => [Math.floor(minutes / 60) + ' h', minutes % 60 ? String(minutes % 60).padStart(2,'0') : ''].join(' ').trim();
 const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const link = (label,url) => '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>';
 const ref = key => link(...sources[key]);
 const dests = {
- etosha:['Etosha National Park','Safari','Le pozze e la savana di Okaukuejo.','Due albe al campo permettono di variare il percorso in base alla pioggia e agli avvistamenti. Safari autonomo sulle piste aperte, con soste solo nelle aree consentite.','etosha','park'],
- sandwich:['Sandwich Harbour','Costa','Una lingua di sabbia tra le dune e il mare.','Da Walvis Bay il tour guidato attraversa le saline e raggiunge le dune. Il passaggio in spiaggia dipende dalle maree. Prevedere mezza giornata.','walvis','harbor'],
+ etosha:['Etosha National Park','Safari','Le pozze e la savana di Okaukuejo.','La pozza di Okaukuejo si osserva dall’interno del campo. Durante il safari restate nel veicolo fuori dalle aree autorizzate e rientrate prima della chiusura dei cancelli.','etosha','park'],
+ sandwich:['Sandwich Harbour','Costa','Una lingua di sabbia tra le dune e il mare.','Da Walvis Bay il tour guidato attraversa le saline e raggiunge le dune. L’uscita dura circa quattro ore dal Waterfront. Maree e condizioni della spiaggia determinano se si raggiunge la laguna.','walvis','harbor'],
  sossusvlei:['Deadvlei','Deserto','Acacie scure su un’antica piana di argilla.','Da Sesriem si entra nel Namib-Naukluft. Per il tratto finale in sabbia profonda potete usare la navetta. Lasciate tempo per la camminata dal parcheggio.','vlei','sesriem'],
  okonjima:['Okonjima','Riserva','Sulle tracce del leopardo con una guida.','La riserva è a sud di Otjiwarongo. Prenotate attività e sistemazione insieme. L’avvistamento del leopardo dipende dalla giornata.','okonjima','okonjima'],
  walvis:['Laguna di Walvis Bay','Costa','Saline, uccelli acquatici e luce dell’Atlantico.','Base per le escursioni a Sandwich Harbour e per il volo su Città del Capo. Le saline e la laguna sono due soste diverse.','walvis','harbor'],
- spitzkoppe:['Spitzkoppe','Granito','Un arco naturale nel massiccio di granito.','Il campo comunitario permette di vedere The Arch con la luce del tramonto. Per le pitture rupestri chiedete una guida alla reception.','spitz'],
- quiver:['Quivertree Forest','Botanica','Alberi faretra fra le rocce del sud.','Vicino a Keetmanshoop. Gli amici abbinano il bosco e le formazioni di dolerite del Giant’s Playground prima di proseguire verso Hobas.','quiver'],
- fish:['Fish River Canyon','Canyon','Belvedere sopra le anse del Fish River.','Il percorso degli amici visita il bordo del canyon dal settore di Hobas. La discesa nel canyon richiede condizioni e permessi specifici.','fish','south'],
- waterberg:['Waterberg','Altopiano','La parete rossa del plateau sopra la pianura.','Ultima notte del circuito degli amici. Tempo e accesso per i sentieri dipendono dal campo e dall’orario di arrivo.','waterberg'],
+ spitzkoppe:['Spitzkoppe','Granito','Un arco naturale nel massiccio di granito.','L’arco naturale si visita dal campo. Per le pitture di Bushman’s Paradise concordate la visita guidata alla reception. '+link('Attività a Spitzkoppe','https://www.spitzkoppenlodge.com/activities')+'','spitz'],
+ quiver:['Quivertree Forest','Botanica','Alberi faretra fra le rocce del sud.','Il bosco si trova alla fattoria Gariganus, circa 13 km a nord-est di Keetmanshoop. La stessa fattoria dà accesso alle formazioni di dolerite del Giant’s Playground. '+link('Informazioni per i visitatori','https://quivertreeforest.com/cp/30102/attractions')+'','quiver'],
+ fish:['Fish River Canyon','Canyon','Belvedere sopra le anse del Fish River.','Il percorso degli amici visita il bordo del canyon dal settore di Hobas. A febbraio e marzo programmate i belvedere. La lunga traversata a piedi si svolge nella stagione fresca.','fish','south'],
+ waterberg:['Waterberg','Altopiano','La parete rossa del plateau sopra la pianura.','Ultima notte del circuito degli amici. Waterberg Wilderness propone escursioni guidate sul plateau. Concordate orari e partenza con il campo.','waterberg'],
  sesriem:['Sesriem','Campeggio','La base per entrare tra le dune del Namib.','Sossus Oasis e Sesriem Campsite sono due alternative. Verificate gli orari di accesso al parco collegati al vostro campo.','sesriem','sesriem'],
  swakopmund:['Swakopmund','Costa','Una sosta sull’oceano tra deserto e laguna.','Sosta per carburante e viveri prima delle piste verso l’interno o di una notte a Walvis Bay.','swakop'],
  windhoek:['Windhoek','Città','La prima sosta per preparare il fuoristrada.','Controllate tenda, attrezzatura e bagagli con il noleggiatore. Il circuito degli amici prevede la prima notte a Urban Camp.','windhoek','rate'],
- luanda:['Luanda e Talatona','Angola','La città e la visita alla filiale in Angola.','La Betel si visita su prenotazione. Questo percorso assume che la base della congregazione sia nell’area di Luanda.','luanda','betel'],
+ luanda:['Luanda e Talatona','Angola','La città e la visita alla filiale in Angola.','La filiale è in Avenida Talatona 1, a Luanda. Per cinque persone è disponibile la prenotazione online, consigliata almeno una settimana prima. La sede degli incontri con la congregazione resta da concordare.','luanda','betel'],
  leba:['Serra da Leba','Angola','I tornanti tra l’altopiano e la pianura.','Uscita da Lubango sul versante verso Namibe. Tenete una giornata locale per abbinarla al belvedere di Tundavala.','lubango'],
  tundavala:['Tundavala','Angola','Il bordo dell’altopiano a ovest di Lubango.','Belvedere da raggiungere con condizioni di visibilità favorevoli e margine per il ritorno in città.','lubango'],
- cape:['Città del Capo','Sudafrica','Table Mountain, Boulders e la penisola.','Una giornata per la penisola, una per la città e una per Robben Island o i vigneti. Scegliete il giorno più limpido per la funivia.','cape','cape']
+ cape:['Città del Capo','Sudafrica','Table Mountain, Boulders e la penisola.','Una giornata per la penisola, una per la città e una per Robben Island o i vigneti. Controllate il vento e lo stato della funivia prima di salire. Per l’adulto internazionale, da novembre 2026 a ottobre 2027 Boulders costa 282 rand e Cape of Good Hope 592 rand. La funivia ha un biglietto separato.','cape','cape']
 };
 const icons={sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>',mountain:'<path d="M2 20 10 5l4 8 2-3 6 10H2Zm5-9 3 2 2-3"/>',route:'<circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 5h8a4 4 0 0 1 0 8H9a3 3 0 0 0 0 6h8"/>',book:'<path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14"/>'};
 let photos={},geography={features:[]},route='safari',selected=[],days=[],satellite=false,whole=false,expanded=false;
 let mapWidth=820;
+let activeLeg = null;
+let regional = false;
+const euro = new Intl.NumberFormat('it-IT', {style:'currency', currency:'EUR', useGrouping:'always', maximumFractionDigits:0});
 function readState(){
  const q=new URLSearchParams(location.search);route=Object.hasOwn(presets,q.get('p'))?q.get('p'):'safari';
  satellite=q.get('sat')==='1';
- whole=route!=='friends'&&q.get('area')==='africa';
+ whole=route!=='friends'&&q.get('area')==='all';
+ regional=route!=='friends'&&(q.get('area')==='africa'||(!q.has('area')&&route==='angola'));
  selected=q.has('t')?presets[route].options.filter(k=>q.get('t').split(',').includes(k)):[...presets[route].defaults];
 }
 function saveState(){
  const u=new URL(location.href);u.searchParams.set('p',route);u.searchParams.set('t',selected.join(','));if(satellite)u.searchParams.set('sat','1');else u.searchParams.delete('sat');
- if(whole)u.searchParams.set('area','africa');else u.searchParams.delete('area');
+ if(whole || regional || route==='angola')u.searchParams.set('area',whole?'all':regional?'africa':'namibia');else u.searchParams.delete('area');
  history.replaceState(null,'',u);
 }
 function mapsUrl(a,b,via=[]){
@@ -43,11 +47,21 @@ function mapsUrl(a,b,via=[]){
  if(via.length)q.set('waypoints',via.map(point).join('|'));
  return 'https://www.google.com/maps/dir/?'+q;
 }
+function travelLink(leg){
+ return leg.guided?link('Percorso con guida',sources.harbor[1]):link('Mappa stradale',mapsUrl(leg.a,leg.b,leg.via));
+}
+function flightDistance(leg){
+ const radians=Math.PI/180;
+ const [,lon1,lat1]=places[leg.a], [,lon2,lat2]=places[leg.b];
+ const halfChord=Math.sin((lat2-lat1)*radians/2)**2+
+   Math.cos(lat1*radians)*Math.cos(lat2*radians)*Math.sin((lon2-lon1)*radians/2)**2;
+ return fmt.format(Math.round(12742*Math.asin(Math.sqrt(halfChord))/10)*10)+' km in linea d’aria';
+}
 function placeMap(id){return 'https://www.google.com/maps/search/?api=1&query='+places[id][2]+','+places[id][1];}
 function picture(key,cls='picture'){
  const p=photos[key];return p?'<img class="'+cls+'" src="'+esc(p.local||p.url)+'" data-photo="'+key+'" alt="'+esc(p.alt)+'" loading="lazy">':'';
 }
-function showModal(content){get('modal-content').innerHTML=content;get('modal').showModal();get('close').focus();}
+function showModal(content){get('modal-content').innerHTML=content;get('modal-content').querySelector('h2').id='dialog-title';get('modal').showModal();get('close').focus();}
 const mapSearches = {
  sandwich:'Sandwich Harbour, Namibia',
  leba:'Miradouro da Serra da Leba, Angola',
@@ -59,23 +73,37 @@ function showPlace(id){
  const mapUrl=mapSearches[id]?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(mapSearches[id]):placeMap(point);
  showModal(picture(id)+'<div class="modal-body"><span class="category">'+tag+'</span><h2 class="modal-title">'+name+'</h2><p>'+detail+'</p><p>'+link('Apri la posizione in Google Maps',mapUrl)+'</p>'+(source?'<p>'+ref(source)+'</p>':'')+'</div>');
 }
-function choosePlan(id){route=id;selected=[...presets[id].defaults];whole=false;expanded=false;saveState();render();get('presets').querySelector('[aria-pressed="true"]').focus();}
+function choosePlan(id){route=id;selected=[...presets[id].defaults];whole=false;regional=id==='angola';expanded=false;saveState();render();get('presets').querySelector('[aria-pressed="true"]').focus();}
 function render(){
+ activeLeg=null;
  days=itinerary(route,selected);
  get('presets').innerHTML=Object.entries(presets).map(([id,p])=>'<button class="preset" data-plan="'+id+'" aria-pressed="'+(route===id)+'"><span class="ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">'+icons[p.icon]+'</svg></span><span><b>'+p.name+'</b><small>'+p.summary+'</small></span><i class="radio" aria-hidden="true"></i></button>').join('');
  get('choices').innerHTML=presets[route].options.map(k=>'<label><input type="checkbox" value="'+k+'" '+(selected.includes(k)?'checked':'')+'>'+options[k]+'</label>').join('');
  const legs=days.flatMap(d=>d.legs), roadLegs=legs.filter(l=>l.type==='road');
  const km=roadLegs.reduce((s,l)=>s+l.km,0), minutes=roadLegs.reduce((s,l)=>s+l.min,0);
- get('stats').innerHTML=[[days.length,'giorni di viaggio'],[fmt.format(km)+' km','tratte stradali'],[hours(minutes),'guida stimata'],[legs.length-roadLegs.length,'tratte aeree']].map(([n,title])=>'<div class="stat"><b>'+n+'</b><span>'+title+'</span></div>').join('');
+ const budget=estimateBudget(route,selected,days);
+ get('trip-price').textContent=euro.format(budget.total)+' stimati a persona';
+ get('trip-meta').textContent=days.length+' giorni · '+fmt.format(km)+' km su strada'+(route==='friends'?' · voli esclusi':'');
+ get('budget-note').textContent=budget.note;
+ get('budget-lines').innerHTML=budget.items.map(item=>'<div><dt>'+esc(item.label)+'</dt><dd>'+euro.format(item.amount)+'</dd></div>').join('')+
+   '<div class="budget-total"><dt>Totale stimato per persona</dt><dd>'+euro.format(budget.total)+'</dd></div>';
+ get('budget-sources').innerHTML=budgetSourcesHtml();
+ get('leg-select').innerHTML='<option value="">Panoramica della Namibia</option>'+
+   (route==='friends'?'':'<option value="africa">Percorso in Africa australe</option><option value="all">Intero viaggio da Roma</option>')+days.flatMap((day,index)=>day.legs.map(leg=>{
+   const value=legs.indexOf(leg);
+   const metric=leg.type==='road'?leg.km+' km':'volo';
+   return '<option value="'+value+'">G'+(index+1)+' · '+places[leg.a][0]+' → '+places[leg.b][0]+' · '+metric+'</option>';
+ })).join('');
+ get('stats').innerHTML=[[days.length,'giorni di viaggio'],[fmt.format(km)+' km','tratte stradali'],[hours(minutes),'ore su strada'],[legs.length-roadLegs.length,'collegamenti aerei']].map(([n,title])=>'<div class="stat"><b>'+n+'</b><span>'+title+'</span></div>').join('');
  const used=new Set(days.flatMap(d=>d.sites));
  const stops=Object.keys(dests).filter(k=>used.has(k));
  get('cards').innerHTML=stops.map(id=>'<button class="card" data-place="'+id+'">'+picture(id)+'<span class="card-copy"><span class="category">'+dests[id][1]+'</span><h3>'+dests[id][0]+'</h3><small>'+dests[id][2]+'</small></span></button>').join('');
  get('place-count').textContent=stops.length+' destinazioni';
  get('plan-title').textContent=presets[route].name;
- get('plan-note').textContent=(days.length-1)+' pernottamenti. '+(route==='friends'?'Circuito tratto dal PDF degli amici. Le modifiche selezionate si aggiungono al programma originale. ':'Partenza e rientro a Roma. Cinque giorni con la congregazione e tre giornate intere a Città del Capo. ' )+'I tempi di guida sono indicativi. I dettagli di ogni tratta riportano la fonte disponibile o la dicitura «Stima di itinerario». Soste, giri safari, trasferimenti locali, attese di frontiera e ritiri auto si aggiungono.';
+ get('plan-note').textContent=(days.length-1)+' pernottamenti. '+(route==='friends'?'Circuito tratto dal PDF degli amici. Le modifiche selezionate si aggiungono al programma originale. ':'Partenza e rientro a Roma. Cinque giorni con la congregazione e tre giornate intere a Città del Capo. ' )+'I tempi su strada sono indicativi. Le singole tratte riportano la fonte o la dicitura «Stima di itinerario». Aggiungete soste, safari liberi, trasferimenti locali non elencati e attese alla frontiera.'+(route==='friends'?'':' Le uscite a scelta a Robben Island o nei vigneti sono escluse dai chilometri su strada.');
  get('timeline').innerHTML=days.map((d,i)=>{
    const totals=d.legs.filter(l=>l.type==='road').reduce((s,l)=>s+l.km,0);
-   const legText=d.legs.map(l=>'<div class="leg"><strong>'+places[l.a][0]+' → '+places[l.b][0]+'</strong><span>'+(l.type==='road'?l.km+' km · '+hours(l.min):'Volo · '+l.time)+'</span>'+(l.type==='road'?link('Mappa stradale',mapsUrl(l.a,l.b,l.via))+' '+(l.source?ref(l.source):'<span>Stima di itinerario</span>'):'')+'</div>').join('');
+   const legText=d.legs.map(l=>'<div class="leg"><strong>'+places[l.a][0]+' → '+places[l.b][0]+'</strong><span>'+(l.type==='road'?l.km+' km · '+hours(l.min):'Volo · '+l.time+' · circa '+flightDistance(l))+'</span>'+(l.type==='road'?travelLink(l)+' '+(l.sourceUrl?link(sources[l.source][0],l.sourceUrl):l.source?ref(l.source):'<span>Stima di itinerario</span>'):'')+'</div>').join('');
    return '<details class="day" '+(expanded?'open':'')+'><summary><span class="daynum">G '+String(i+1).padStart(2,'0')+'</span>'+d.title+(totals?'<span class="day-dist">'+fmt.format(totals)+' km</span>':'')+'</summary><div class="day-body"><p>'+d.body+'</p>'+legText+'<p><strong>'+((i===days.length-1)?'Arrivo':'Notte')+'</strong> · '+d.night+'</p></div></details>';
  }).join('');
  get('expand').textContent=expanded?'Comprimi tutti':'Espandi tutti';
@@ -83,12 +111,17 @@ function render(){
 }
 function drawMap(){
  const legs=days.flatMap(d=>d.legs),full=whole&&route!=='friends';
- const shown=full?legs.filter(l=>l.a!=='rome'&&l.b!=='rome'):legs.filter(l=>l.type==='road' && l.a!=='lubango');
+ // The Namibia overview excludes the cross-border transfer and local drives in Angola and South Africa.
+ const inNamibia=id=>places[id][2]<-17 && places[id][2]>-29.1;
+ get('leg-select').value=activeLeg!==null?String(activeLeg):full?'all':regional?'africa':'';
+ const shown=activeLeg!==null?[legs[activeLeg]]:full?legs:regional?legs.filter(l=>l.a!=='rome'&&l.b!=='rome'):legs.filter(l=>l.type==='road' && inNamibia(l.a) && inNamibia(l.b));
  const nodes=[...new Set(shown.flatMap(l=>[l.a,...l.via,l.b]))];
  if(!nodes.length)return;
  const W=mapWidth,H=W<540?285:365,cos=.92;
  const xs=nodes.map(k=>places[k][1]),ys=nodes.map(k=>places[k][2]);
- const minX=Math.min(...xs)-.7,maxX=Math.max(...xs)+.7,minY=Math.min(...ys)-.65,maxY=Math.max(...ys)+.65;
+ const padX=Math.min(.7,Math.max(.01,(Math.max(...xs)-Math.min(...xs))*.12));
+ const padY=Math.min(.65,Math.max(.01,(Math.max(...ys)-Math.min(...ys))*.12));
+ const minX=Math.min(...xs)-padX,maxX=Math.max(...xs)+padX,minY=Math.min(...ys)-padY,maxY=Math.max(...ys)+padY;
  const scale=Math.min((W-95)/((maxX-minX)*cos),(H-26)/(maxY-minY));
  const point=(lon,lat)=>[(lon-(maxX+minX)/2)*scale*cos+W/2,((maxY+minY)/2-lat)*scale+H/2];
  const xy=id=>point(places[id][1],places[id][2]);
@@ -112,41 +145,88 @@ function drawMap(){
  const loc=spots.find(([dx,dy])=>{const l=x+dx,t=y+dy-11;return l>=1 && l+len<W-2 && t>=1 && t+13<H && labels.every(r=>l+len<r[0]||l>r[2]||t+13<r[1]||t>r[3]) && nodes.every(other=>other===id||(()=>{const [ox,oy]=xy(other);return ox+7<l||ox-7>l+len||oy+7<t||oy-7>t+13;})());});
  if(loc){const [dx,dy]=loc;labels.push([x+dx,y+dy-11,x+dx+len,y+dy+2]);parts.push('<text class="map-label" x="'+(x+dx)+'" y="'+(y+dy)+'">'+nm+'</text>');}
  parts.push('<g class="map-point" tabindex="0" role="button" data-point="'+id+'" aria-label="Tappa '+(i+1)+' '+nm+'"><title>'+nm+'</title><circle cx="'+x+'" cy="'+y+'" r="9" fill="#a74b2a" stroke="#fff8e8" stroke-width="2"/><text x="'+x+'" y="'+(y+3.5)+'" text-anchor="middle">'+(i+1)+'</text></g>');});
+ // Put distances on the diagram where labels can clear both towns and other distances.
+ const labelledRoads=new Set();
+ for(const leg of shown.filter(leg=>leg.type==='road')){
+   const key=[leg.a,leg.b].sort().join('-');
+   if(labelledRoads.has(key))continue;
+   const path=[leg.a,...leg.via,leg.b].map(xy);
+   const longest=path.slice(1).map((end,i)=>({start:path[i],end,length:Math.hypot(end[0]-path[i][0],end[1]-path[i][1])}))
+     .sort((a,b)=>b.length-a.length)[0];
+   if(longest.length<40)continue;
+   const x=(longest.start[0]+longest.end[0])/2,y=(longest.start[1]+longest.end[1])/2;
+   const km=fmt.format(leg.km)+' km',half=km.length*3.4+4;
+   if(x-half<0 || x+half>W || y<12 || y>H-12)continue;
+   if(labels.some(([a,b,c,d])=>x+half>a && x-half<c && y+9>b && y-9<d))continue;
+   if(nodes.some(id=>{const [px,py]=xy(id);return Math.abs(px-x)<half+10 && Math.abs(py-y)<17;}))continue;
+   labels.push([x-half,y-9,x+half,y+9]);labelledRoads.add(key);
+   parts.push('<g class="distance-tag" aria-hidden="true"><rect x="'+(x-half)+'" y="'+(y-8)+'" width="'+(half*2)+'" height="16" rx="4"/><text x="'+x+'" y="'+(y+3.5)+'" text-anchor="middle">'+km+'</text></g>');
+ }
  svg.innerHTML=parts.join('');
- svg.onclick=e=>{const g=e.target.closest('[data-point],[data-leg]');if(!g)return;
- if(g.dataset.point){const id=g.dataset.point;const d=days.findIndex(day=>day.legs.some(l=>l.b===id||l.via.includes(id)));get('map-info').innerHTML='<b>'+places[id][0]+'</b>'+(d>=0?' · Giorno '+(d+1):'')+' · '+link('Apri in Maps',placeMap(id));}
- else {const l=shown[Number(g.dataset.leg)];get('map-info').innerHTML='<b>'+places[l.a][0]+' → '+places[l.b][0]+'</b> · '+(l.type==='road'?fmt.format(l.km)+' km · '+hours(l.min)+' · '+link('Apri in Maps',mapsUrl(l.a,l.b,l.via)):'Volo · '+l.time);}
+ const legInfo=leg=>{
+   const endpoints='<b>'+places[leg.a][0]+' → '+places[leg.b][0]+'</b>';
+   if(leg.type==='flight')return endpoints+' · Volo · '+leg.time+' · circa '+flightDistance(leg);
+   return endpoints+' · '+fmt.format(leg.km)+' km · '+hours(leg.min)+' · '+
+     travelLink(leg);
+ };
+ svg.onclick=e=>{
+   const hit=e.target.closest('[data-point],[data-leg]');
+   if(!hit)return;
+   if(hit.dataset.point){
+     const id=hit.dataset.point;
+     const dayIndex=days.findIndex(day=>day.legs.some(leg=>
+       (activeLeg===null || leg===legs[activeLeg]) && [leg.a,...leg.via,leg.b].includes(id)));
+     get('map-info').innerHTML='<b>'+places[id][0]+'</b> · Giorno '+(dayIndex+1)+' · '+link('Apri in Maps',placeMap(id));
+   }else{
+     activeLeg=legs.indexOf(shown[Number(hit.dataset.leg)]);
+     get('leg-select').value=String(activeLeg);
+     get('leg-select').focus({preventScroll:true});
+     drawMap();
+   }
  };
  svg.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));}};
- const lead=shown.find(l=>l.type==='road')||shown[0];
- get('map-info').innerHTML='<b>'+places[lead.a][0]+' → '+places[lead.b][0]+'</b> · '+(lead.type==='road'?fmt.format(lead.km)+' km · '+hours(lead.min):lead.time)+' <span> · Seleziona una tratta</span>';
- get('scope').disabled=route==='friends';get('scope').textContent=full?'Solo Namibia':'Africa australe';get('scope').setAttribute('aria-pressed',String(full));
+ get('map-info').innerHTML=activeLeg!==null?legInfo(legs[activeLeg]):
+   (full?'Intero viaggio':regional?'Africa australe':'Tratte in Namibia')+' · '+shown.length+' collegamenti. Seleziona una tratta per distanza e dettagli.';
+ get('scope').disabled=route==='friends' && activeLeg===null;get('scope').textContent=activeLeg!==null?'Panoramica':full?'Solo Namibia':'Intero viaggio';get('scope').setAttribute('aria-pressed',String(full));
  get('sat').setAttribute('aria-pressed',String(satellite));
 }
 function renderGuides(){
- const guides=[
- ['Voli e budget','Per il viaggio da Roma con Angola e Città del Capo, la stima iniziale per cinque adulti in sistemazioni condivise è di 2.650–4.100 € a persona per safari e oceano, 2.500–3.950 € per deserto e oceano, 2.600–4.500 € per il percorso via Lubango. Sono budget orientativi del piano base. Le deviazioni, la stagione e la disponibilità dei voli modificano il totale. Il circuito solo Namibia del PDF copre dieci giorni sul posto.'],
- ['Un 4×4 per cinque persone','Il listino Asco di inizio 2027 indica 93 € al giorno per un Hilux automatico attrezzato nella fascia 6–15 giorni. Confermate con l’operatore il quinto letto, lo spazio bagagli, la franchigia, gomme e vetri, conducente aggiuntivo e riconsegna. Per Angola e Namibia prevedete mezzi distinti. '+ref('rate')+' · '+ref('oneway')],
- ['Campeggi e safari','A Okaukuejo il campeggio pubblicato per il periodo costa 460 N$ a persona a notte, a Sesriem 670 N$. Gli ingressi al parco si aggiungono. A Etosha si guida sulle piste autorizzate e si rientra prima della chiusura dei cancelli. '+ref('park')+' · '+ref('sesriem')],
- ['Strade e stagione delle piogge','Controllate le condizioni delle piste al campo prima di partire. Prevedete acqua, carburante, margine per forature e arrivo con luce. In Namibia e Sudafrica la guida è a sinistra. '+ref('rain')+' · '+ref('safety')],
- ['Documenti e visita in Angola','Verificate i requisiti sul passaporto di ciascun viaggiatore, il certificato per la febbre gialla arrivando dall’Angola e le condizioni della patente. Per chi partecipa alla predicazione, concordare i requisiti con congregazione e consolato. La Betel di Talatona richiede la prenotazione. '+ref('namvisa')+' · '+ref('betel')+' · '+link('Farnesina · Angola','https://www.viaggiaresicuri.it/find-country/country/AGO')+' · '+link('Farnesina · Sudafrica','https://www.viaggiaresicuri.it/find-country/country/ZAF')]
- ];get('guides').innerHTML=guides.map(([t,b])=>'<details><summary>'+t+'</summary><p>'+b+'</p></details>').join('');
+ const guides = [
+   ['Voli e budget', 'Nel <a href="#budget">budget del percorso</a> trovate i voli previsti e la quota a persona. Confrontate le offerte sulle stesse date, includendo bagaglio da stiva, scali e trasferimenti. Per i voli regionali controllate anche il giorno della settimana e l’aeroporto.'],
+   ['Un 4×4 per cinque persone', 'Asco pubblica una categoria Hilux da campeggio per 3–5 persone. Il prezzo cambia dal 15 marzo 2027. Chiedete la disposizione dei letti, lo spazio bagagli e il costo di franchigia ridotta e riconsegna in altra città. Nel percorso via Lubango concordate i trasferimenti sui due lati del confine. <a href="#budget">Vedi la quota noleggio</a>. '+ref('rate')+' · '+ref('oneway')],
+   ['Campeggi e ingressi', 'Da novembre 2026 a giugno 2027 il campeggio costa 460 N$ a persona a notte a Okaukuejo e 670 N$ a Sesriem. Per Etosha, Namib-Naukluft, Waterberg e /Ai-/Ais, il tariffario vigente da aprile 2026 indica 280 N$ al giorno per adulto internazionale extra-africano, più 60 N$ per veicolo immatricolato in Namibia fino a dieci posti. Verificate la tariffa prima dell’ingresso. '+ref('park')+' · '+ref('sesriem')+' · '+link('Ingressi e orari dei parchi','https://www.nwr.com.na/park-entrance-and-conservation-fees-2/')],
+   ['Guida su sterrato', 'In Namibia si guida a sinistra. Per chi ha una patente italiana la Farnesina indica la patente internazionale oppure la patente italiana con traduzione inglese autenticata da ambasciata o consolato. Nella stagione delle piogge chiedete al campo quali piste sono aperte e prevedete il rientro con luce. '+ref('safety')],
+   ['Frontiere e salute', 'Per adulti con passaporto italiano, la Namibia richiede un visto. La Farnesina indica fra i valichi abilitati all’arrivo anche Oshikango. Per la tratta Angola–Namibia verificate con il centro vaccinale il certificato per la febbre gialla richiesto a chi arriva da un Paese a rischio. Ricontrollate requisiti, scali e validità del passaporto prima della partenza. '+ref('namvisa')+' · '+ref('safety')+' · '+link('Farnesina · Sudafrica','https://www.viaggiaresicuri.it/find-country/country/ZAF')],
+   ['Visita in Angola', 'Con passaporto italiano, l’esenzione dal visto turistico angolano copre fino a 30 giorni consecutivi per ingresso e 90 giorni l’anno. Per le giornate di predicazione chiedete al consolato quale titolo d’ingresso occorra. Per la visita alla Betel di Talatona prenotate online almeno una settimana prima. '+link('Farnesina · Angola','https://www.viaggiaresicuri.it/find-country/country/AGO')+' · '+ref('betel')]
+ ];
+ get('guides').innerHTML=guides.map(([title,body])=>'<details><summary>'+title+'</summary><p>'+body+'</p></details>').join('');
 }
 get('presets').onclick=e=>{const b=e.target.closest('[data-plan]');if(b)choosePlan(b.dataset.plan);};
 get('choices').onchange=e=>{const k=e.target.value;selected=presets[route].options.filter(o=>o===k?e.target.checked:selected.includes(o));saveState();render();get('choices').querySelector('[value="'+k+'"]').focus();};
 get('cards').onclick=e=>{const b=e.target.closest('[data-place]');if(b)showPlace(b.dataset.place);};
-get('scope').onclick=()=>{whole=!whole;saveState();drawMap();};get('sat').onclick=()=>{satellite=!satellite;saveState();drawMap();};
+get('leg-select').onchange=e=>{
+ const value=e.target.value;
+ if(['','africa','all'].includes(value)){
+   activeLeg=null;whole=value==='all';regional=value==='africa';saveState();
+ }else activeLeg=Number(value);
+ drawMap();
+};
+get('scope').onclick=()=>{if(activeLeg===null){whole=!whole;regional=false;}activeLeg=null;get('leg-select').value='';saveState();drawMap();};get('sat').onclick=()=>{satellite=!satellite;saveState();drawMap();};
 get('expand').onclick=()=>{expanded=!expanded;get('timeline').querySelectorAll('details').forEach(d=>d.open=expanded);get('expand').textContent=expanded?'Comprimi tutti':'Espandi tutti';};
 get('share').onclick=async()=>{saveState();try{await navigator.clipboard.writeText(location.href);get('share').textContent='Link copiato';setTimeout(()=>get('share').textContent='Condividi il piano',2000);}catch{showModal('<div class="modal-body"><h2 class="modal-title">Condividi il piano</h2><label>Link alle tappe scelte<input readonly value="'+esc(location.href)+'"></label></div>');get('modal').querySelector('input').select();}};
 get('credits').onclick=()=>showModal('<div class="modal-body"><h2 class="modal-title">Fonti e fotografie</h2><p>Il circuito degli amici è ricostruito da NAMIBIA.pdf. Le proposte sono indicative per febbraio–marzo 2027. Le distanze sono arrotondate e le linee sulla mappa uniscono le località.</p><h3>Cartografia</h3><p>'+link('Natural Earth · confini di pubblico dominio','https://www.naturalearthdata.com/')+' · '+link('NASA Earth Observatory · Blue Marble, luglio 2004, Reto Stöckli/NASA GSFC','https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/')+'</p><h3>Fonti di viaggio</h3><ul>'+Object.keys(sources).map(k=>'<li>'+ref(k)+'</li>').join('')+'</ul><h3>Fotografie</h3><p>Le immagini sono ridimensionate e ritagliate nell’impaginazione.</p><ul>'+Object.values(photos).map(p=>'<li>'+link(p.title,p.source)+' · '+esc(p.author)+' · '+link(p.license,p.licenseUrl)+'</li>').join('')+'</ul></div>');
 get('close').onclick=()=>get('modal').close();get('modal').onclick=e=>{if(e.target===get('modal'))get('modal').close();};
 document.addEventListener('error',e=>{const el=e.target;if(el.tagName==='IMG'&&el.dataset.photo&&!el.dataset.retried){const p=photos[el.dataset.photo];if(p){el.dataset.retried='1';el.src=p.url;}}},true);
 async function init(){
- readState();renderGuides();
+ readState();renderGuides();render();
  const [geo,images]=await Promise.allSettled(['./assets/geography.json','./assets/photos/credits.json'].map(async path=>{const res=await fetch(path);if(!res.ok)throw Error(path);return res.json();}));
  if(geo.status==='fulfilled')geography=geo.value;
- if(images.status==='fulfilled'){photos=images.value;const hero=photos.hero;if(hero){get('hero-photo').dataset.photo='hero';get('hero-photo').src=hero.local||hero.url;get('hero-caption').textContent='Duna 45 · Namib-Naukluft';}}
+ if(images.status==='fulfilled'){photos=images.value;const hero=photos.hero;if(hero){get('hero-photo').dataset.photo='hero';if(!get('hero-photo').getAttribute('src'))get('hero-photo').src=hero.local||hero.url;get('hero-caption').textContent='Duna 45 · Namib-Naukluft';}}
+ // Enrich the current plan without resetting a selection made during loading.
+ const selectedLeg=activeLeg;
  render();
+ activeLeg=selectedLeg;
+ drawMap();
  new ResizeObserver(entries=>{const width=Math.max(280,Math.round(entries[0].contentRect.width));if(width!==mapWidth){mapWidth=width;drawMap();}}).observe(document.querySelector('.map-stage'));
  window.addEventListener('popstate',()=>{readState();render();});
 }
