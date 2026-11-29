@@ -6,12 +6,13 @@ function setupMapZoom(svg, repaint) {
   const fit = document.getElementById('zoom-fit');
   const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
   const pointers = new Map();
+  const maxLevel = 256;
   let level = 1, offsetX = 0, offsetY = 0, frame = 0;
   let context, dragged = false, origin;
 
   function update(nextLevel, from, to) {
     const previous = level;
-    level = clamp(nextLevel, 1, 16);
+    level = clamp(nextLevel, 1, maxLevel);
     const ratio = level / previous;
     // Coordinates are fractions of the viewport. Keep the geographical point
     // under the gesture anchored as its midpoint moves and its span changes.
@@ -24,7 +25,7 @@ function setupMapZoom(svg, repaint) {
     if (key !== context) {
       level = 1; offsetX = 0; offsetY = 0; context = key;
     }
-    zoomIn.disabled = level >= 16;
+    zoomIn.disabled = level >= maxLevel;
     zoomOut.disabled = fit.disabled = level <= 1;
     svg.classList.toggle('zoomed', level > 1);
     document.getElementById('zoom-level').textContent = Math.round(level * 100) + '%';
@@ -92,6 +93,6 @@ function setupMapZoom(svg, repaint) {
   });
   return {
     viewport,
-    zoomTo(at) { update(level * 2, at, center); }
+    zoomTo(at, factor) { update(level * factor, at, center); }
   };
 }

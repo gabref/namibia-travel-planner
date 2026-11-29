@@ -132,6 +132,21 @@ function render(){
  get('expand').textContent=expanded?'Comprimi tutti':'Espandi tutti';
  drawMap();
 }
+// Zoom a tapped group far enough to separate nearby stops while keeping its extent on screen.
+function clusterView(ids, xy, width, height) {
+ const points=ids.map(xy);
+ const xs=points.map(p=>p[0]), ys=points.map(p=>p[1]);
+ const left=Math.min(...xs), right=Math.max(...xs), top=Math.min(...ys), bottom=Math.max(...ys);
+ let closest=Infinity;
+ for(let i=0;i<points.length;i++){
+   for(const [x,y] of points.slice(i+1)){
+     closest=Math.min(closest,Math.hypot(points[i][0]-x,points[i][1]-y));
+   }
+ }
+ const fit=Math.min(width*.72/Math.max(right-left,1),height*.72/Math.max(bottom-top,1));
+ return {x:(left+right)/(2*width),y:(top+bottom)/(2*height),factor:Math.max(2,Math.min(fit,64/closest))};
+}
+
 const mapZoom = setupMapZoom(get('map'), () => drawMap(true));
 // Group projected markers in screen space so their visible circles always clear one another.
 function stopMarkers(nodes, xy) {
@@ -198,8 +213,9 @@ function drawMap(zoomOnly=false){
    const {x,y,ids}=marker;
    if(ids.length>1){
      const ordered=ids.slice().sort((a,b)=>stopNumber(a)-stopNumber(b));
+     const target=clusterView(ordered,xy,W,H);
      const title=ordered.length+' tappe vicine: '+ordered.map(id=>places[id][0]).join(', ');
-     parts.push('<g class="map-point map-cluster" role="button" tabindex="0" data-stops="'+ordered.join(',')+'" aria-label="'+esc(title)+'"><title>'+esc(title)+'</title><circle cx="'+x+'" cy="'+y+'" r="15"/><text x="'+x+'" y="'+(y+4)+'" text-anchor="middle">×'+ids.length+'</text></g>');
+     parts.push('<g class="map-point map-cluster" role="button" tabindex="0" data-stops="'+ordered.join(',')+'" data-x="'+target.x+'" data-y="'+target.y+'" data-factor="'+target.factor+'" aria-label="'+esc(title)+'"><title>'+esc(title)+'</title><circle cx="'+x+'" cy="'+y+'" r="15"/><text x="'+x+'" y="'+(y+4)+'" text-anchor="middle">×'+ids.length+'</text></g>');
      continue;
    }
    const id=ids[0], number=stopNumber(id);
@@ -246,10 +262,8 @@ function drawMap(zoomOnly=false){
    if(!hit)return;
    if(hit.dataset.stops){
      const ids=hit.dataset.stops.split(',');
-     const circle=hit.querySelector('circle');
-     const view=svg.viewBox.baseVal;
      svg.focus({preventScroll:true});
-     mapZoom.zoomTo({x:circle.cx.baseVal.value/view.width,y:circle.cy.baseVal.value/view.height});
+     mapZoom.zoomTo({x:Number(hit.dataset.x),y:Number(hit.dataset.y)},Number(hit.dataset.factor));
      get('map-info').innerHTML='<b>Tappe del gruppo</b><ul>'+ids.map(id=>'<li>'+stopNumber(id)+' · '+link(places[id][0],placeMap(id))+'</li>').join('')+'</ul>';
    }else if(hit.dataset.point){
      const id=hit.dataset.point;

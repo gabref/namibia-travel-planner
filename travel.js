@@ -67,11 +67,11 @@ const sources = {
   roads:['Tappe stradali in Namibia','https://www.namibiareise.de/en/stages/']
 };
 const presets = {
-  safari:{name:'Safari e oceano', summary:'Etosha, felini e dune sull’Atlantico',icon:'sun',options:['leopard','granite','sandwich'],defaults:['leopard','sandwich']},
-  desert:{name:'Deserto e oceano',summary:'Sossusvlei, Deadvlei e costa',icon:'mountain',options:['granite','sandwich'],defaults:['sandwich']},
-  angola:{name:'Dal sud dell’Angola',summary:'Lubango, frontiera ed Etosha',icon:'route',options:['leopard','coast'],defaults:[]},
-  overland:{name:'Da Luanda al Capo in auto',summary:'Etosha via Okaukuejo e Halali · solo due voli internazionali',icon:'route',options:['extraSafari','winelands'],defaults:['winelands']},
-  friends:{name:'Namibia degli amici',summary:'Il circuito di 10 giorni del PDF',icon:'book',options:['split','sandwich'],defaults:[]}
+  safari:{name:'Etosha e la costa di Walvis Bay', summary:'Volo da Luanda a Windhoek, poi safari e costa in auto',icon:'sun',options:['leopard','granite','sandwich'],defaults:['leopard','sandwich']},
+  desert:{name:'Le dune di Sossusvlei e Walvis Bay',summary:'Da Windhoek alla costa in auto via Sesriem e Deadvlei',icon:'mountain',options:['granite','sandwich'],defaults:['sandwich']},
+  angola:{name:'Da Lubango a Etosha via terra',summary:'Volo da Luanda a Lubango, poi in auto oltre il confine',icon:'route',options:['leopard','coast'],defaults:[]},
+  overland:{name:'Da Luanda a Città del Capo via terra',summary:'Tre Paesi in auto, con sosta a Etosha e voli solo da e per Roma',icon:'route',options:['extraSafari','winelands'],defaults:['winelands']},
+  friends:{name:'Il circuito da Windhoek a Etosha e ritorno',summary:'Il giro degli amici via Fish River Canyon, dune e Waterberg',icon:'book',options:['split','sandwich'],defaults:[]}
 };
 const options = {
   extraSafari:'Una giornata di safari in più a Okaukuejo', winelands:'Escursione in auto a Franschhoek',
