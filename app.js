@@ -9,7 +9,7 @@ const dests = {
  upington:['Upington','Cambio di mezzo','Da qui voi tre potete proseguire in auto o in aereo.','Gli aeroporti di partenza e arrivo sono UTN e CPT. Se scegliete la strada, riservate il secondo mezzo con riconsegna al Capo.','upington'],
  augrabies:['Augrabies Falls','Parco nazionale','Cascate e belvedere sulla gola del fiume Orange.','La cascata scende per circa 56 metri. Il campeggio del rest camp permette di visitare i belvedere prima di ripartire. '+link('Parco e campeggio SANParks','https://www.sanparks.org/parks/augrabies-falls'),'augrabies'],
  springbok:['Springbok e Goegap','Namaqualand','Paesaggio granitico e piante succulente.','Camping a Springbok. La riserva di Goegap è una deviazione facoltativa di circa 15 km per senso. La stagione dei fiori è in genere agosto–settembre. '+link('Campeggio e dintorni','https://www.springbokkaravaanpark.co.za/'),'springbok'],
- etosha:['Etosha National Park','Safari','Le pozze e la savana di Okaukuejo.','La pozza di Okaukuejo si osserva dall’interno del campo. Durante il safari restate nel veicolo fuori dalle aree autorizzate e rientrate prima della chiusura dei cancelli.','etosha','park'],
+ etosha:['Etosha National Park','Safari','Safari tra le pozze di Etosha.','La pozza di Okaukuejo si osserva dall’interno del campo. Durante il safari restate nel veicolo fuori dalle aree autorizzate e rientrate prima della chiusura dei cancelli.','etosha','park'],
  sandwich:['Sandwich Harbour','Costa','Una lingua di sabbia tra le dune e il mare.','Da Walvis Bay il tour guidato attraversa le saline e raggiunge le dune. L’uscita dura circa quattro ore dal Waterfront. Maree e condizioni della spiaggia determinano se si raggiunge la laguna.','walvis','harbor'],
  sossusvlei:['Deadvlei','Deserto','Acacie scure su un’antica piana di argilla.','Da Sesriem si entra nel Namib-Naukluft. Per il tratto finale in sabbia profonda potete usare la navetta. Lasciate tempo per la camminata dal parcheggio.','vlei','sesriem'],
  okonjima:['Okonjima','Riserva','Sulle tracce del leopardo con una guida.','La riserva è a sud di Otjiwarongo. Prenotate attività e sistemazione insieme. L’avvistamento del leopardo dipende dalla giornata.','okonjima','okonjima'],
@@ -77,8 +77,10 @@ const mapSearches = {
 };
 function showPlace(id){
  const [name,tag,short,detail,point,source]=dests[id];
- const mapUrl=mapSearches[id]?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(mapSearches[id]):placeMap(point);
- showModal(picture(id)+'<div class="modal-body"><span class="category">'+tag+'</span><h2 class="modal-title">'+name+'</h2><p>'+detail+'</p><p>'+link('Apri la posizione in Google Maps',mapUrl)+'</p>'+(source?'<p>'+ref(source)+'</p>':'')+'</div>');
+ const visitDetail=id==='etosha' && route==='airport' ? 'Pernottate a Namutoni, nel settore orientale del parco. Le pozze nei dintorni si visitano prima della chiusura dei cancelli.' : detail;
+ const visitPoint=id==='etosha' && route==='airport' ? 'namutoni' : point;
+ const mapUrl=mapSearches[id]?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(mapSearches[id]):placeMap(visitPoint);
+ showModal(picture(id)+'<div class="modal-body"><span class="category">'+tag+'</span><h2 class="modal-title">'+name+'</h2><p>'+visitDetail+'</p><p>'+link('Apri la posizione in Google Maps',mapUrl)+'</p>'+(source?'<p>'+ref(source)+'</p>':'')+'</div>');
 }
 function choosePlan(id){route=id;selected=[...presets[id].defaults];whole=id!=='friends';regional=false;expanded=false;saveState();render();get('presets').querySelector('[aria-pressed="true"]').focus();}
 function showFuel(rows){
@@ -90,7 +92,7 @@ function showFuel(rows){
      Math.round(row.litres)+' l per il veicolo · '+money.format(row.perPerson)+' per persona, '+type+
      '. '+link(rate.localPrice+'/l (circa '+money.format(rate.euro)+'/l)',rate.source)+'</li>';
  });
- get('fuel-details').innerHTML=(route==='upington'?'<p>Fino a Upington: 4×4 a gasolio, 12 l/100 km e spesa divisa in tre. Dopo Upington: compatta a benzina a 7 l/100 km divisa in tre, oppure volo. Margine stradale del 15%.</p><ul>':'<p>Per il 4×4 diesel stimiamo 12 l/100 km, con il 15% di margine sui chilometri elencati per piste e deviazioni. Ogni tratta è divisa fra i viaggiatori presenti quel giorno. Per tour e trasferimenti con carburante incluso mostriamo la quota indicativa già coperta dal relativo budget.</p><ul>')+
+ get('fuel-details').innerHTML=(route==='upington'?'<p>Fino a Upington: 4×4 a gasolio, 12 l/100 km e spesa divisa in cinque. Dopo Upington: compatta a benzina a 7 l/100 km divisa in tre, oppure volo. Margine stradale del 15%.</p><ul>':'<p>Per il 4×4 diesel stimiamo 12 l/100 km, con il 15% di margine sui chilometri elencati per piste e deviazioni. Ogni tratta è divisa fra i viaggiatori presenti quel giorno. Per tour e trasferimenti con carburante incluso mostriamo la quota indicativa già coperta dal relativo budget.</p><ul>')+
    items.join('')+'</ul><p>Prezzi di riferimento del 23 novembre 2026. Il prezzo alla pompa può variare per località e data. I trasferimenti urbani senza distanza definita rientrano nel forfait locale.</p>';
 }
 function render(){
@@ -102,10 +104,11 @@ function render(){
    const first=days.findIndex(d=>d.groupDay===1);
    groupPlan.textContent='Roma → Luanda in 3. Dal G'+(first+1)+' al G'+splitIndex+' siete in 5 (11 giorni insieme). Al G'+(splitIndex+1)+' la coppia inizia il rientro a Luanda da '+days[splitIndex].splitFrom+' e voi proseguite in 3.';
  }else{
-   groupPlan.textContent=route==='upington'?'Ipotesi successiva agli 11 giorni insieme: voi tre raggiungete Upington. Da lì scegliete tra volo e strada per il Capo. Il mezzo fino a Upington è da concordare.':'Il circuito degli amici è un riferimento autonomo di 10 giorni sul posto.';
+   groupPlan.textContent=route==='upington'?'La coppia vi accompagna a Upington. Questa estensione richiede di raggiungere Keetmanshoop entro il decimo giorno insieme e Upington entro l’undicesimo. Il giro via terra attuale arriva a Outjo quella sera.':'Il circuito degli amici è un riferimento autonomo di 10 giorni sul posto.';
  }
 
  get('presets').innerHTML=Object.entries(presets).map(([id,p])=>'<button class="preset" data-plan="'+id+'" aria-pressed="'+(route===id)+'"><span class="ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">'+icons[p.icon]+'</svg></span><span><b>'+p.name+'</b><small>'+p.summary+'</small></span><i class="radio" aria-hidden="true"></i></button>').join('');
+ get('choices').parentElement.hidden=presets[route].options.length===0;
  get('choices').innerHTML=presets[route].options.map(k=>'<label><input type="checkbox" value="'+k+'" '+(selected.includes(k)?'checked':'')+'>'+options[k]+'</label>').join('');
  const legs=days.flatMap(d=>d.legs), roadLegs=legs.filter(l=>l.type==='road');
  const km=roadLegs.reduce((s,l)=>s+l.km,0), minutes=roadLegs.reduce((s,l)=>s+l.min,0);

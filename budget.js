@@ -27,7 +27,7 @@ function fuelByCountry(route, days) {
     let country = 'NA';
     if (angolanStops.has(leg.a) || angolanStops.has(leg.b)) country = 'AO';
     if (southAfricanStops.has(leg.a) || southAfricanStops.has(leg.b)) country = 'ZA';
-    const included = leg.guided || country === 'AO' || leg.a === 'oshikango' ||
+    const included = leg.guided || (route !== 'airport' && (country === 'AO' || leg.a === 'oshikango')) ||
       (country === 'ZA' && route !== 'overland');
     const distances = totals[country+'-'+people] ??= {country, people, km:{rental:0, included:0}};
     distances.km[included ? 'included' : 'rental'] += leg.km;
@@ -56,8 +56,8 @@ function upingtonBudget(days, drive) {
     add(label,perPerson);
   }
   const [namibia, southAfrica]=days[0].legs;
-  addFuel(namibia.km,dieselRates.NA,12,days[0].people,'Fino a Upington · gasolio Namibia in 3');
-  addFuel(southAfrica.km,dieselRates.ZA,12,days[0].people,'Fino a Upington · gasolio Sudafrica in 3');
+  addFuel(namibia.km,dieselRates.NA,12,days[0].people,'Fino a Upington · gasolio Namibia in 5');
+  addFuel(southAfrica.km,dieselRates.ZA,12,days[0].people,'Fino a Upington · gasolio Sudafrica in 5');
   add('Upington · notte e pasti della prima giornata, ipotesi per adulto',45+25);
   const shared=items.reduce((sum,item)=>sum+item.amount,0);
   if(drive){
@@ -75,7 +75,7 @@ function upingtonBudget(days, drive) {
   const continuation=items.reduce((sum,item)=>sum+item.amount,0)-shared;
   add('Pasti da Upington all’arrivo · 25 € per persona al giorno',(days.length-1)*25);
   const total=items.reduce((sum,item)=>sum+item.amount,0);
-  const note='Quota per uno dei tre fino all’arrivo a Città del Capo. Da Upington: circa '+continuation+' € a testa ('+(continuation*3)+' € in tre) per '+(drive?'auto, carburante, due campeggi e ingresso':'volo e trasferimenti')+', più i pasti. Prima di Upington consideriamo il carburante di un mezzo ipotizzato per voi tre e una notte di transito. Eventuale noleggio del primo mezzo, permessi di frontiera, attrezzatura da campeggio e soggiorno al Capo da quotare a parte.';
+  const note='Quota per uno dei tre fino all’arrivo a Città del Capo. Da Upington: circa '+continuation+' € a testa ('+(continuation*3)+' € in tre) per '+(drive?'auto, carburante, due campeggi e ingresso':'volo e trasferimenti')+', più i pasti. Prima di Upington consideriamo il carburante di un mezzo condiviso in cinque e una notte di transito. Eventuale noleggio del primo mezzo, permessi di frontiera, attrezzatura da campeggio e soggiorno al Capo da quotare a parte.';
   return {items,fuel,total,note};
 }
 
@@ -87,35 +87,37 @@ function estimateBudget(route, selected, days) {
   }
   const flights = days.flatMap(d => d.legs.filter(l => l.type === 'flight'));
   for (const leg of flights) {
-    const [price, label] = airFares[leg.a + '-' + leg.b];
+    const [price, label] = airFares[(leg.a === 'wdh' ? 'windhoek' : leg.a) + '-' + leg.b];
     add('Volo · ' + label, price);
   }
   const landOnly = route === 'friends';
   const overland = route === 'overland';
-  const firstRentalDay = landOnly ? 0 : days.findIndex(d =>
-    d.night === 'Ondangwa' || d.legs.some(l => l.type === 'flight' && l.b === 'windhoek'));
-  const capeFlightDay = days.findIndex(d => d.legs.some(l => l.type === 'flight' && l.b === 'cape'));
-  const northernReturn = route === 'angola' && !selected.includes('coast');
-  const departureDay = days.findIndex(d => d.legs.some(l => l.a === 'cape' && l.b === 'rome'));
-  const returnDay = overland ? departureDay : landOnly ? days.length - 1 : capeFlightDay - Number(northernReturn);
-  const rentalDays = days.slice(firstRentalDay, returnDay + 1);
-  const billableDays = Math.max(6, rentalDays.length);
-  const pickupPeople = days[firstRentalDay].people;
-  const returnPeople = days[returnDay].people;
-  for (const people of new Set(rentalDays.map(d => d.people))) {
-    let count = rentalDays.filter(d => d.people === people).length;
-    if (people === returnPeople) count += billableDays - rentalDays.length;
-    add('4×4 · ' + count + ' giorni in ' + people, count * 106.5 / people);
+  if (route !== 'airport') {
+    const firstRentalDay = landOnly ? 0 : days.findIndex(d =>
+      d.night === 'Ondangwa' || d.legs.some(l => l.type === 'flight' && l.b === 'windhoek'));
+    const capeFlightDay = days.findIndex(d => d.legs.some(l => l.type === 'flight' && l.b === 'cape'));
+    const northernReturn = route === 'angola' && !selected.includes('coast');
+    const departureDay = days.findIndex(d => d.legs.some(l => l.a === 'cape' && l.b === 'rome'));
+    const returnDay = overland ? departureDay : landOnly ? days.length - 1 : capeFlightDay - Number(northernReturn);
+    const rentalDays = days.slice(firstRentalDay, returnDay + 1);
+    const billableDays = Math.max(6, rentalDays.length);
+    const pickupPeople = days[firstRentalDay].people;
+    const returnPeople = days[returnDay].people;
+    for (const people of new Set(rentalDays.map(d => d.people))) {
+      let count = rentalDays.filter(d => d.people === people).length;
+      if (people === returnPeople) count += billableDays - rentalDays.length;
+      add('4×4 · ' + count + ' giorni in ' + people, count * 106.5 / people);
+    }
+    if (flights.some(l => l.a === 'walvis')) add('Riconsegna a Walvis Bay · in '+returnPeople, localToEuro(5000) / returnPeople);
+    if (overland) {
+      const driverDays = days.filter(d => d.legs.some(l => l.type === 'road' && angolanStops.has(l.a)));
+      add('Auto con autista in Angola e raccordo al confine', driverDays.reduce((sum,d)=>sum+240/d.people,0));
+      add('Riconsegna a Città del Capo · in '+returnPeople, localToEuro(13500) / returnPeople);
+      const crossing = days.find(d => d.legs.some(l => l.b === 'springbok'));
+      add('Autorizzazione transfrontaliera e oneri · in '+crossing.people, 150 / crossing.people);
+    }
+    if (route === 'angola' || overland) add('Consegna a Ondangwa · in '+pickupPeople, 500 / pickupPeople);
   }
-  if (flights.some(l => l.a === 'walvis')) add('Riconsegna a Walvis Bay · in '+returnPeople, localToEuro(5000) / returnPeople);
-  if (overland) {
-    const driverDays = days.filter(d => d.legs.some(l => l.type === 'road' && angolanStops.has(l.a)));
-    add('Auto con autista in Angola e raccordo al confine', driverDays.reduce((sum,d)=>sum+240/d.people,0));
-    add('Riconsegna a Città del Capo · in '+returnPeople, localToEuro(13500) / returnPeople);
-    const crossing = days.find(d => d.legs.some(l => l.b === 'springbok'));
-    add('Autorizzazione transfrontaliera e oneri · in '+crossing.people, 150 / crossing.people);
-  }
-  if (route === 'angola' || overland) add('Consegna a Ondangwa · in '+pickupPeople, 500 / pickupPeople);
   const fuel = fuelByCountry(route, days);
   for (const row of fuel) {
     if (row.kind === 'rental') add('Gasolio · ' + dieselRates[row.country].name+' · in '+row.people, row.perPerson);
@@ -162,10 +164,13 @@ function estimateBudget(route, selected, days) {
   const note = landOnly
     ? 'Circuito di riferimento del PDF. Simulazione per cinque sul posto, senza voli internazionali.'
     : 'Quota per uno di voi tre, da Roma a Roma. A Luanda si unisce la coppia. Le spese del veicolo seguono il numero di presenti per giornata. Il rientro separato della coppia a Luanda è da organizzare e quotare a parte.';
-  return {total, items, note, fuel};
+  return {total, items, note:route === 'airport' ? note+' Stima con auto già disponibile per cinque. Comprende il gasolio di andata in Angola e Namibia. Permessi del mezzo, copertura oltreconfine ed eventuale noleggio sono da quotare.' : note, fuel};
 }
 
 function budgetSourcesHtml(route) {
+  if(route==='airport')return '<p>La quota di uno dei tre comprende voli, pernottamenti, pasti, visto Namibia, ingressi, trasferimenti locali e carburante. Per il volo da Windhoek usiamo la media storica di 160 € a persona. '+link('Tariffe WDH–CPT',airFares['windhoek-cape'][3])+'.</p>'+
+    '<p>In Angola e Namibia il calcolo divide il gasolio in cinque. I prezzi al litro sono nel dettaglio carburante. L’ipotesi è un’auto disponibile a Luanda che rientri con la coppia. Verificate i documenti richiesti per la frontiera, i relativi costi e la copertura del mezzo. '+link('Polizia namibiana · documenti del veicolo','https://nampol.gov.na/vehicle-clearance')+'.</p>'+
+    '<p>Per Etosha stimiamo due giornate di ingresso. La notte a Namutoni e quella vicino a WDH sono ipotesi da 30 € a persona ciascuna. Concordate pernottamento e navetta prima di fissare il volo. '+link('Namutoni · Namibia Wildlife Resorts','https://www.nwr.com.na/resorts/namutoni-resort/')+' · '+link('Tariffe di Etosha','https://www.etoshanationalpark.org/times-fees')+'.</p>';
   if(route==='upington')return '<p>Per arrivare al Capo in giornata valutate Airlink. Il diretto impiega circa 1 h 15. Abbiamo usato un prezzo osservato di 171 € a persona il 26 febbraio 2027. Orari, prezzo per tre posti e bagagli da verificare sulle vostre date. '+link('Volo e tariffa osservata','https://zbordirect.com/en/low-cost/from-south-africa/to-south-africa/upington-cape-town')+'.</p>'+
     '<p>La strada diretta Upington–Città del Capo è di circa 829 km e 9 h 25 di guida prima delle soste. La variante in mappa passa dalle cascate e dal Namaqualand: circa 1.001 km in tre giorni. Stimiamo 35 €/giorno per una compatta e usiamo come riferimento 2.337 R per la riconsegna in altra città. Richiedete il totale UTN–CPT con chilometri illimitati, assicurazione e bagagli per tre. '+link('Ritiro a Upington','https://www.avis.co.za/drive-avis/car-hire-locations/africa/south-africa/upington/upington-airport')+' · '+link('Condizioni e supplementi Avis','https://production.rent-at-avis.com/avisonline/terms.nsf/TermsByCountryAndLngCategories/ZA-GB-Common')+'.</p>'+
     '<p>Ad Augrabies stimiamo 375 R per due più 122 R per il terzo adulto e 325 R di ingresso per adulto internazionale. A Springbok il campeggio comunica il prezzo su richiesta. Verificate se potete tenere tenda e materassini dopo la separazione dalla coppia. '+link('Piazzole Augrabies','https://augrabiesnationalpark.co.za/accommodation-and-prices/camping/')+' · '+ref('cape')+' · '+link('Springbok Caravan Park','https://www.springbokkaravaanpark.co.za/')+'. Cambio di riferimento 1 € = 18,9949 R.</p>';

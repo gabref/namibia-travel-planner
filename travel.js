@@ -2,6 +2,7 @@ const places = {
   rome: ["Roma", 12.25, 41.8],
   luanda: ["Luanda", 13.23, -8.84],
   windhoek: ["Windhoek", 17.08, -22.56],
+  wdh: ["Aeroporto Hosea Kutako (WDH)", 17.4709, -22.4799],
   lubango: ["Lubango", 13.49, -14.92],
   ondangwa: ["Ondangwa", 15.96, -17.91],
   namutoni: ["Namutoni", 16.94, -18.81],
@@ -74,7 +75,8 @@ const presets = {
   desert:{name:'Le dune di Sossusvlei e Walvis Bay',summary:'Da Windhoek alla costa in auto via Sesriem e Deadvlei',icon:'mountain',options:['granite','sandwich'],defaults:['sandwich']},
   angola:{name:'Da Lubango a Etosha via terra',summary:'Volo da Luanda a Lubango, poi in auto oltre il confine',icon:'route',options:['leopard','coast'],defaults:[]},
   overland:{name:'Da Luanda a Città del Capo via terra',summary:'Tre Paesi in auto, con sosta a Etosha e voli solo da e per Roma',icon:'route',options:['extraSafari','winelands'],defaults:['winelands']},
-  upington:{name:'Verso il Capo via Upington',summary:'Estensione in tre dopo il saluto alla coppia: volo o auto con campeggi',icon:'route',options:['campDrive'],defaults:[]},
+  airport:{name:'In cinque fino a Windhoek via Etosha',summary:'In auto da Luanda, poi volo diretto al Capo per voi tre',icon:'route',options:[],defaults:[]},
+  upington:{name:'Verso il Capo via Upington',summary:'In cinque fino a Upington, poi in tre in volo o via campeggi',icon:'route',options:['campDrive'],defaults:[]},
   friends:{name:'Il circuito da Windhoek a Etosha e ritorno',summary:'Il giro degli amici via Fish River Canyon, dune e Waterberg',icon:'book',options:['split','sandwich'],defaults:[]}
 };
 const options = {
@@ -142,7 +144,7 @@ function itinerary(id, choices) {
   const days = buildItinerary(id, choices);
   // The PDF is a stand-alone reference circuit; Upington is a later extension.
   if (id === 'friends' || id === 'upington') {
-    return days.map(d => ({...d, people:id === 'friends' ? 5 : 3}));
+    return days.map((d, i) => ({...d, people:id === 'friends' || i === 0 ? 5 : 3}));
   }
   // The outbound flight is on G1. Arrival in Luanda on G2 is day one together.
   const arrival = days.findIndex(d => d.legs.some(l => l.a === 'rome' && l.b === 'luanda')) + 1;
@@ -157,7 +159,7 @@ function itinerary(id, choices) {
 function buildItinerary(id,choices) {
   const has=k=>choices.includes(k), days=[];
   if(id==='upington'){
-    days.push(day('In tre fino a Upington','Partenza ipotizzata da Keetmanshoop. Percorrete la B3 e la N10 via Ariamsvlei–Nakop. Lasciate margine per le formalità di frontiera e concordate la copertura dell’auto in Sudafrica. Notte a Upington prima del volo o del cambio di mezzo.','Upington',[road('keet','borderEast',340,230),road('borderEast','upington',133,95)],['upington']));
+    days.push(day('In cinque fino a Upington','Partenza ipotizzata da Keetmanshoop. Percorrete la B3 e la N10 via Ariamsvlei–Nakop. Lasciate margine per le formalità di frontiera e concordate la copertura dell’auto in Sudafrica. La coppia vi lascia a Upington. Dormite qui prima del volo o del ritiro della vostra auto.','Upington',[road('keet','borderEast',340,230),road('borderEast','upington',133,95)],['upington']));
     if(!has('campDrive')){
       days.push(day('In tre sul volo diretto per il Capo','Trasferimento all’aeroporto di Upington, volo Airlink UTN–CPT e trasferimento in città. Verificare orario e bagaglio per la data scelta.','Città del Capo',[fly('upington','cape','circa 1 h 15')]));
     }else{
@@ -187,6 +189,16 @@ function buildItinerary(id,choices) {
   days.push(day('Da Roma a Luanda','Volo con scalo e trasferimento dall’aeroporto NBJ. Le durate dei voli dipendono dalle coincidenze.','In viaggio',[fly('rome','luanda','con scalo')]),
     day('Arrivo in Angola','Arrivate in tre e incontrate la coppia a Luanda. Sistemazione e organizzazione con la congregazione ospitante.','Luanda',[],['luanda']));
   for(let i=0;i<5;i++)days.push(day(i===2?'Servizio e visita alla Betel':'Giornata con la congregazione',i===2?'Visita alla filiale di Talatona su prenotazione. Concordare la mezza giornata con chi vi ospita.':'Giornata riservata alla predicazione. Sede e programma da confermare con i referenti locali.','Luanda',[],i===2?['luanda']:[]));
+  if(id==='airport'){
+    return days.concat(
+      day('Da Luanda a Benguela via Sumbe','Partite al mattino presto. È la giornata più impegnativa, circa 9 h 20 al volante prima delle pause. Se serve una notte a Sumbe occorre ripianificare gli undici giorni.','Benguela',[road('luanda','sumbe',326,335),road('sumbe','benguela',208,225)]),
+      day('Da Benguela a Lubango','Dalla costa risalite verso Lubango.','Lubango',[road('benguela','lubango',357,380)]),
+      day('Oltre la frontiera fino a Ondangwa','Il percorso presuppone un mezzo disponibile a Luanda e autorizzato a entrare e rientrare con la coppia. Aggiungete il tempo delle formalità.','Ondangwa',angolaBorderDrive()),
+      day('Una notte a Etosha','Entrate da King Nehale Gate e dedicate il pomeriggio alle pozze nei pressi di Namutoni. Verificate apertura del cancello e disponibilità del campo.','Namutoni',[road('ondangwa','namutoni',150,180,undefined,['gate'])],['etosha']),
+      day('Da Etosha alla zona di Hosea Kutako','Uscite al mattino dal lato orientale. Via Tsumeb e Windhoek raggiungete un alloggio con navetta per WDH. Questa è l’ultima sera insieme.','Hosea Kutako, vicino a Windhoek',[road('namutoni','tsumeb',114,110),road('tsumeb','windhoek',429,310),road('windhoek','wdh',45,50)],['etosha']),
+      day('In tre sul diretto per Città del Capo','La coppia riparte verso nord con il mezzo. Voi raggiungete il terminal con la navetta e prendete il volo da Hosea Kutako.','Città del Capo',[fly('wdh','cape','circa 2 h 05')],['cape']),
+      capeStay(false,false));
+  }
   if(id==='overland')return days.concat(overlandDays(has('extraSafari')),capeStay(true,has('winelands')));
   if(id==='angola'){
     days.push(day('Volo verso Lubango','Trasferimento nella regione di Huíla e sistemazione.','Lubango',[fly('luanda','lubango','circa 1 h 45')],[]),

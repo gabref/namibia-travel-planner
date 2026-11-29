@@ -111,3 +111,6 @@ html { scroll-padding-top: 7rem; }
 .map-info ul { margin: .3rem 0; padding-left: 1.4rem; }
 
 .group-plan { max-width: 85ch; margin: 0 0 1.2rem; padding-left: .8rem; border-left: 3px solid var(--clay); }
+
+.airport-compare { margin: 0 0 1.3rem; max-width: 85ch; }
+.airport-compare summary { cursor: pointer; font-weight: 600; padding-block: .45rem; }
