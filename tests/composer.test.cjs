@@ -227,3 +227,14 @@ check('Il traghetto, la sosta a Xangongo e la notte al campo conservano mezzi, c
   assert.equal(ds[evening+1].legs[0].a,'quiver');
   assert.equal(ds[cape].legs.filter(l=>l.type==='ferry').length,2);
 `);
+check('Le opzioni del PDF seguono gli accessi stradali e condividono l’ingresso giornaliero', `
+  const b=activeBranch('friends',[]);
+  const plan=composeDays(b),i=plan.findIndex(d=>d.legs.some(l=>l.a==='sesriem' && l.b==='vlei'));
+  const picks={dune45:{token:plan[i].token},hiddenvlei:{token:plan[i].token}};
+  const updated=applyPossibilities(plan,picks),day=updated[i];
+  assert.deepEqual(day.legs[0].via,['dune45','twowheel']);
+  assert.equal(day.legs.reduce((n,l)=>n+l.km,0),plan[i].legs.reduce((n,l)=>n+l.km,0));
+  const budget=estimateBudget(b.id,b.choices,plan);
+  assert.equal(possibilityBudget(budget,plan,updated,b.id,b.choices).total,budget.total);
+  assert.equal(Object.values(optionalPlaces).filter(o=>o.pdfDay && o.camp).length,10);
+`);

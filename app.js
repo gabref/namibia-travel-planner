@@ -234,7 +234,7 @@ function drawMap(zoomOnly=false){
  const shown=activeLeg!==null?[legs[activeLeg]]:full?legs:regional?legs.filter(l=>l.a!=='rome'&&l.b!=='rome'):legs.filter(l=>l.type==='road' && inNamibia(l.a) && inNamibia(l.b));
  const visibleVisits=activeLeg===null ? days.flatMap(d=>d.points).filter(id=>full || regional || inNamibia(id)) : [];
  const routeNodes=new Set([...shown.flatMap(l=>[l.a,...l.via,l.b]),...visibleVisits]);
- const possible=showPossibilities && activeLeg===null?Object.values(optionalPlaces).filter(opt=>full || regional || opt.country==='NA'):[];
+ const possible=showPossibilities && activeLeg===null?catalogPlaces().filter(opt=>full || regional || opt.country==='NA'):[];
  const nodes=[...new Set([...routeNodes,...possible.map(opt=>opt.point)])];
  if(!nodes.length){
    get('map').replaceChildren();

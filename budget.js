@@ -103,6 +103,12 @@ function keetExtensionBudget(exit,days) {
   return {items,fuel,total:items.reduce((sum,item)=>sum+item.amount,0),
     note:'Quota per uno di voi tre da Keetmanshoop all’arrivo al Capo. Ipotizza il mezzo della coppia fino a '+keetAirports[exit]+'. Comprende il volo, il gasolio condiviso, le notti, i pasti e i trasferimenti aeroportuali. Un eventuale noleggio, il rientro della coppia e il soggiorno al Capo sono da quotare a parte.'};
 }
+function budgetParks(d){
+  const parkForSite = {etosha:'Etosha', sossusvlei:'Namib', sesriem:'Namib', fish:'Canyon', waterberg:'Waterberg'};
+  const parks = new Set((d.parkSites || d.sites).map(s => parkForSite[s]).filter(Boolean));
+  if (d.legs.some(l => l.a === 'halali' && (l.b === 'waterberg' || l.b === 'namutoni'))) parks.add('Etosha');
+  return parks;
+}
 function estimateBudget(route, selected, days) {
   const exit=keetExit(selected);
   if(route==='upington' && exit)return keetExtensionBudget(exit,days);
@@ -187,11 +193,9 @@ function estimateBudget(route, selected, days) {
   if(!compact || viaNamibia)add('Visto Namibia · adulto italiano', localToEuro(1600));
 
   const sites = days.flatMap(d => d.sites);
-  const parkForSite = {etosha:'Etosha', sossusvlei:'Namib', sesriem:'Namib', fish:'Canyon', waterberg:'Waterberg'};
   let parkCost = 0;
   const parkDays = days.reduce((count, d) => {
-    const parks = new Set((d.parkSites || d.sites).map(s => parkForSite[s]).filter(Boolean));
-    if (d.legs.some(l => l.a === 'halali' && (l.b === 'waterberg' || l.b === 'namutoni'))) parks.add('Etosha');
+    const parks=budgetParks(d);
     parkCost += parks.size * (280 + 60 / d.people);
     return count + parks.size;
   }, 0);

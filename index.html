@@ -7,8 +7,8 @@
 <meta name="description" content="Confronta gli itinerari tra Angola, Namibia e Sudafrica. Scegli le tappe e scopri mappe, pernottamenti e tempi di viaggio.">
 <link rel="preload" href="./assets/fonts/castoro-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./style.css?v=1f34d1eb60">
-<script defer src="./travel.js?v=1f1686999f"></script><script defer src="./lubango.js"></script><script defer src="./budget.js"></script><script defer src="./composer.js?v=076345cd09"></script><script defer src="./map-zoom.js"></script><script defer src="./possibilities.js?v=4112e0e601"></script><script defer src="./app.js?v=68f6a6ad8e"></script>
-<script defer src="./catalog-ui.js?v=fe7ff4360b"></script>
+<script defer src="./travel.js?v=1f1686999f"></script><script defer src="./lubango.js"></script><script defer src="./budget.js?v=a0b798596b"></script><script defer src="./composer.js?v=076345cd09"></script><script defer src="./map-zoom.js"></script><script defer src="./possibilities.js?v=c83cee6098"></script><script defer src="./app.js?v=84974d1a61"></script>
+<script defer src="./catalog-ui.js?v=f40535e1f4"></script>
 </head><body>
 <header><div class="wrap nav"><a class="brand" href="#inizio">Atlante Namibia</a><nav aria-label="Navigazione"><a href="#planner">Itinerari</a><a href="#destinazioni">Destinazioni</a><a href="#guida">Guida pratica</a></nav><a class="nav-cta" href="#planner">Apri il planner</a></div></header>
 <div class="trip-bar"><div class="wrap trip-inner"><div aria-live="polite" aria-atomic="true"><strong id="trip-price"></strong><span id="trip-meta"></span></div><div class="trip-links"><a href="#componi">Componi</a><a href="#map-panel">Mappa</a><a href="#budget">Costi</a></div></div></div>
@@ -38,6 +38,7 @@
 <div class="compose-tools"><div><p id="minimum-scope"></p><label id="own-car-label"><input id="own-car" type="checkbox">Includi l’ipotesi con auto già disponibile a Luanda</label></div><button id="minimize" type="button">Configura il più economico</button></div>
 <a class="catalog-jump" href="#catalog-editor">Scegli luoghi dalla mappa</a><p id="minimum-result" role="status"></p><a id="jump-choice" href="#prima-scelta" hidden>Vai alla prima scelta di percorso ↓</a><ol id="compose-days"></ol></section><div class="map-panel" id="map-panel"><div class="mapbar"><strong>Mappa del percorso</strong><div class="maptools"><button id="scope" aria-pressed="false">Intero viaggio</button><button id="sat" aria-pressed="false">Satellite</button></div></div><div class="catalog-panel"><label class="catalog-layer"><input type="checkbox" id="show-possibilities" checked><span class="catalog-key" aria-hidden="true">+</span> Luoghi possibili sulla mappa</label>
 <details id="catalog-editor"><summary>Scegli un luogo e il giorno<span id="catalog-count"></span></summary>
+<label class="catalog-layer"><input id="friends-only" type="checkbox">Solo luoghi dal PDF degli amici</label>
 <button type="button" id="catalog-all-days" hidden></button><form id="catalog-form"><label>Luogo o attività<select id="catalog-place"></select></label><p id="catalog-note"></p>
 <label>Giorno della visita o della notte<select id="catalog-day"></select></label><p id="catalog-preview"></p>
 <label id="catalog-price-wrap"><span id="catalog-price-label"></span><input id="catalog-price" type="number" min="0" max="99999" step=".01" inputmode="decimal"></label>
