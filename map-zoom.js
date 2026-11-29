@@ -90,5 +90,8 @@ function setupMapZoom(svg, repaint) {
       update(level, center, {x:center.x+x,y:center.y+y});
     }
   });
-  return viewport;
+  return {
+    viewport,
+    zoomTo(at) { update(level * 2, at, center); }
+  };
 }

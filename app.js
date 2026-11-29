@@ -132,7 +132,32 @@ function render(){
  get('expand').textContent=expanded?'Comprimi tutti':'Espandi tutti';
  drawMap();
 }
-const mapViewport = setupMapZoom(get('map'), () => drawMap(true));
+const mapZoom = setupMapZoom(get('map'), () => drawMap(true));
+// Group projected markers in screen space so their visible circles always clear one another.
+function stopMarkers(nodes, xy) {
+ const markers=nodes.map(id=>{
+   const [x,y]=xy(id);
+   return {ids:[id], x, y, radius:10};
+ });
+ while(true){
+   let pair=null, nearest=Infinity;
+   for(let i=0;i<markers.length;i++){
+     const a=markers[i];
+     for(let j=i+1;j<markers.length;j++){
+       const b=markers[j], distance=Math.hypot(a.x-b.x,a.y-b.y);
+       if(distance<a.radius+b.radius+4 && distance<nearest){
+         pair=[i,j]; nearest=distance;
+       }
+     }
+   }
+   if(!pair)return markers;
+   const [i,j]=pair, a=markers[i], b=markers[j];
+   const weight=b.ids.length/(a.ids.length+b.ids.length);
+   markers[i]={ids:a.ids.concat(b.ids),x:a.x+(b.x-a.x)*weight,y:a.y+(b.y-a.y)*weight,radius:16};
+   markers.splice(j,1);
+ }
+}
+
 function drawMap(zoomOnly=false){
  const legs=days.flatMap(d=>d.legs),full=whole&&route!=='friends';
  // The Namibia overview excludes the cross-border transfer and local drives in Angola and South Africa.
@@ -146,7 +171,7 @@ function drawMap(zoomOnly=false){
  const padX=Math.min(.7,Math.max(.01,(Math.max(...xs)-Math.min(...xs))*.12));
  const padY=Math.min(.65,Math.max(.01,(Math.max(...ys)-Math.min(...ys))*.12));
  const minX=Math.min(...xs)-padX,maxX=Math.max(...xs)+padX,minY=Math.min(...ys)-padY,maxY=Math.max(...ys)+padY;
- const camera = mapViewport([route,selected.join(','),whole,regional,activeLeg].join('|'));
+ const camera = mapZoom.viewport([route,selected.join(','),whole,regional,activeLeg].join('|'));
  const scale=camera.level*Math.min((W-95)/((maxX-minX)*cos),(H-26)/(maxY-minY));
  const point=(lon,lat)=>[(lon-(maxX+minX)/2)*scale*cos+W*(camera.offsetX+camera.level/2),((maxY+minY)/2-lat)*scale+H*(camera.offsetY+camera.level/2)];
  const xy=id=>point(places[id][1],places[id][2]);
@@ -164,12 +189,33 @@ function drawMap(zoomOnly=false){
  shown.forEach((l,i)=>{const pts=[l.a,...l.via,l.b].map(xy).map(p=>p.join(',')).join(' ');const isAir=l.type==='flight';
  parts.push('<polyline points="'+pts+'" fill="none" stroke="'+(isAir?'#2b607a':'#974627')+'" stroke-width="'+(isAir?2:3)+'" '+(isAir?'stroke-dasharray="6 5"':'')+' stroke-linejoin="round"/>');
  const tag=l.a+'-'+l.b;if(!drawn.has(tag)){drawn.add(tag);parts.push('<polyline class="map-route" data-leg="'+i+'" tabindex="0" role="button" aria-label="'+modeLabel(l)+' · '+places[l.a][0]+' verso '+places[l.b][0]+'" points="'+pts+'" fill="none" stroke="transparent" stroke-width="12"/>');}});
- const labels=[];
- nodes.forEach((id,i)=>{const [x,y]=xy(id);const nm=id==='aus'&&selected.includes('split')?'Aus · notte':places[id][0],len=nm.length*6.7+4;
- const spots=[[12,-8],[12,16],[-len-12,-7],[-len-12,18],[9,-20],[9,32]];
- const loc=spots.find(([dx,dy])=>{const l=x+dx,t=y+dy-11;return l>=1 && l+len<W-2 && t>=1 && t+13<H && labels.every(r=>l+len<r[0]||l>r[2]||t+13<r[1]||t>r[3]) && nodes.every(other=>other===id||(()=>{const [ox,oy]=xy(other);return ox+7<l||ox-7>l+len||oy+7<t||oy-7>t+13;})());});
- if(loc){const [dx,dy]=loc;labels.push([x+dx,y+dy-11,x+dx+len,y+dy+2]);parts.push('<text class="map-label" x="'+(x+dx)+'" y="'+(y+dy)+'">'+nm+'</text>');}
- parts.push('<g class="map-point" tabindex="0" role="button" data-point="'+id+'" aria-label="Tappa '+(i+1)+' '+nm+'"><title>'+nm+'</title><circle cx="'+x+'" cy="'+y+'" r="9" fill="#974627" stroke="#fff8e8" stroke-width="2"/><text x="'+x+'" y="'+(y+3.5)+'" text-anchor="middle">'+(i+1)+'</text></g>');});
+ const itineraryStops=[...new Set(legs.flatMap(l=>[l.a,...l.via,l.b]))];
+ const stopNumber=id=>itineraryStops.indexOf(id)+1;
+ const markers=stopMarkers(nodes,xy);
+ // Reserve the full marker footprint before choosing a place for any text.
+ const labels=markers.map(({x,y,radius:r})=>[x-r-2,y-r-2,x+r+2,y+r+2]);
+ for(const marker of markers){
+   const {x,y,ids}=marker;
+   if(ids.length>1){
+     const ordered=ids.slice().sort((a,b)=>stopNumber(a)-stopNumber(b));
+     const title=ordered.length+' tappe vicine: '+ordered.map(id=>places[id][0]).join(', ');
+     parts.push('<g class="map-point map-cluster" role="button" tabindex="0" data-stops="'+ordered.join(',')+'" aria-label="'+esc(title)+'"><title>'+esc(title)+'</title><circle cx="'+x+'" cy="'+y+'" r="15"/><text x="'+x+'" y="'+(y+4)+'" text-anchor="middle">×'+ids.length+'</text></g>');
+     continue;
+   }
+   const id=ids[0], number=stopNumber(id);
+   const name=id==='aus'&&selected.includes('split')?'Aus · notte':places[id][0], len=name.length*6.7+4;
+   const spots=[[13,-8],[13,16],[-len-13,-7],[-len-13,18],[9,-20],[9,32]];
+   const loc=spots.find(([dx,dy])=>{
+     const l=x+dx,t=y+dy-11;
+     return l>=1 && l+len<W-2 && t>=1 && t+13<H && labels.every(r=>l+len<r[0]||l>r[2]||t+13<r[1]||t>r[3]);
+   });
+   if(loc){
+     const [dx,dy]=loc;
+     labels.push([x+dx,y+dy-11,x+dx+len,y+dy+2]);
+     parts.push('<text class="map-label" x="'+(x+dx)+'" y="'+(y+dy)+'">'+esc(name)+'</text>');
+   }
+   parts.push('<g class="map-point" tabindex="0" role="button" data-point="'+id+'" aria-label="Tappa '+number+' '+esc(name)+'"><title>'+esc(name)+'</title><circle cx="'+x+'" cy="'+y+'" r="9" fill="#974627" stroke="#fff8e8" stroke-width="2"/><text x="'+x+'" y="'+(y+3.5)+'" text-anchor="middle">'+number+'</text></g>');
+ }
  // Put distances on the diagram where labels can clear both towns and other distances.
  const labelledRoads=new Set();
  for(const leg of shown.filter(leg=>leg.type==='road')){
@@ -183,10 +229,10 @@ function drawMap(zoomOnly=false){
    const km=fmt.format(leg.km)+' km',half=km.length*3.4+4;
    if(x-half<0 || x+half>W || y<12 || y>H-12)continue;
    if(labels.some(([a,b,c,d])=>x+half>a && x-half<c && y+9>b && y-9<d))continue;
-   if(nodes.some(id=>{const [px,py]=xy(id);return Math.abs(px-x)<half+10 && Math.abs(py-y)<17;}))continue;
    labels.push([x-half,y-9,x+half,y+9]);labelledRoads.add(key);
    parts.push('<g class="distance-tag" aria-hidden="true"><rect x="'+(x-half)+'" y="'+(y-8)+'" width="'+(half*2)+'" height="16" rx="4"/><text x="'+x+'" y="'+(y+3.5)+'" text-anchor="middle">'+km+'</text></g>');
  }
+ get('cluster-hint').hidden=!markers.some(m=>m.ids.length>1 && m.x>=0 && m.x<=W && m.y>=0 && m.y<=H);
  svg.innerHTML=parts.join('');
  if(zoomOnly)return;
  const legInfo=leg=>{
@@ -196,9 +242,16 @@ function drawMap(zoomOnly=false){
      travelLink(leg);
  };
  svg.onclick=e=>{
-   const hit=e.target.closest('[data-point],[data-leg]');
+   const hit=e.target.closest('[data-point],[data-leg],[data-stops]');
    if(!hit)return;
-   if(hit.dataset.point){
+   if(hit.dataset.stops){
+     const ids=hit.dataset.stops.split(',');
+     const circle=hit.querySelector('circle');
+     const view=svg.viewBox.baseVal;
+     svg.focus({preventScroll:true});
+     mapZoom.zoomTo({x:circle.cx.baseVal.value/view.width,y:circle.cy.baseVal.value/view.height});
+     get('map-info').innerHTML='<b>Tappe del gruppo</b><ul>'+ids.map(id=>'<li>'+stopNumber(id)+' · '+link(places[id][0],placeMap(id))+'</li>').join('')+'</ul>';
+   }else if(hit.dataset.point){
      const id=hit.dataset.point;
      const dayIndex=days.findIndex(day=>day.legs.some(leg=>
        (activeLeg===null || leg===legs[activeLeg]) && [leg.a,...leg.via,leg.b].includes(id)));
