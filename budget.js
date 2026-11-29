@@ -2,7 +2,7 @@
 
 // One adult in economy. Each key follows the direction of travel.
 const airFares = {
-  'rome-luanda': [786, 'Roma → Luanda', 'Media storica Opodo', 'https://www.opodo.it/voli/roma-luanda/ROM/LAD/'],
+  'rome-luanda': [786, 'Roma → Parigi → Luanda · Air France, stima di tratta', 'Media storica Roma–Luanda, riferimento Opodo', 'https://www.opodo.it/voli/roma-luanda/ROM/LAD/'],
   'luanda-windhoek': [316.5, 'Luanda → Windhoek', 'Trip.com, medie di febbraio (323 €) e marzo (310 €)', 'https://fr.trip.com/flights/luanda-to-windhoek/airfares-lad-wdh/'],
   'luanda-lubango': [186, 'Luanda → Lubango', 'Offerta osservata per febbraio 2027', 'https://www.routavio.com/it/voli/luanda-lubango'],
   'walvis-cape': [218, 'Walvis Bay → Città del Capo', 'Media storica eDreams', 'https://www.edreams.it/voli/walvis-bay-citta-del-capo/WVB/CPT/'],

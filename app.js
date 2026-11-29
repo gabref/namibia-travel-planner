@@ -78,10 +78,15 @@ function travelLink(leg){
 }
 function flightDistance(leg){
  const radians=Math.PI/180;
- const [,lon1,lat1]=places[leg.a], [,lon2,lat2]=places[leg.b];
- const halfChord=Math.sin((lat2-lat1)*radians/2)**2+
-   Math.cos(lat1*radians)*Math.cos(lat2*radians)*Math.sin((lon2-lon1)*radians/2)**2;
- return fmt.format(Math.round(12742*Math.asin(Math.sqrt(halfChord))/10)*10)+' km in linea d’aria';
+ const stops=[leg.a,...leg.via,leg.b];
+ let km=0;
+ for(let i=1;i<stops.length;i++){
+   const [,lon1,lat1]=places[stops[i-1]], [,lon2,lat2]=places[stops[i]];
+   const halfChord=Math.sin((lat2-lat1)*radians/2)**2+
+     Math.cos(lat1*radians)*Math.cos(lat2*radians)*Math.sin((lon2-lon1)*radians/2)**2;
+   km+=12742*Math.asin(Math.sqrt(halfChord));
+ }
+ return fmt.format(Math.round(km/10)*10)+' km in linea d’aria';
 }
 function placeMap(id){return 'https://www.google.com/maps/search/?api=1&query='+places[id][2]+','+places[id][1];}
 function picture(key,cls='picture'){
@@ -123,10 +128,10 @@ function render(){
  const splitIndex=days.findIndex(d=>d.splitFrom);
  const groupPlan=get('group-plan');
  if(route==='lubango'){
-   groupPlan.textContent='G1 è il giorno in cui voi tre arrivate a Luanda. Siete in cinque da G1 a G'+splitIndex+'. A G'+(splitIndex+1)+' vi salutate a '+days[splitIndex].splitFrom+' e voi tre arrivate a Città del Capo.';
+   groupPlan.textContent='A G1 volate in tre da Roma a Luanda con Air France, con 2 ore di scalo a Parigi. Siete in cinque da G1 a G'+splitIndex+'. A G'+(splitIndex+1)+' vi salutate a '+days[splitIndex].splitFrom+' e voi tre arrivate a Città del Capo.';
  }else if(splitIndex>=0){
    const first=days.findIndex(d=>d.groupDay===1);
-   groupPlan.textContent='Roma → Luanda in 3. Dal G'+(first+1)+' al G'+splitIndex+' siete in 5 (11 giorni insieme). Al G'+(splitIndex+1)+' la coppia inizia il rientro a Luanda da '+days[splitIndex].splitFrom+' e voi proseguite in 3.';
+   groupPlan.textContent='Roma → Parigi → Luanda in giornata con Air France, in 3. Dal G'+(first+1)+' al G'+splitIndex+' siete in 5 (11 giorni insieme). Al G'+(splitIndex+1)+' la coppia inizia il rientro a Luanda da '+days[splitIndex].splitFrom+' e voi proseguite in 3.';
  }else if(route==='upington' && exit){
    const drop=days.findIndex(d=>d.endCar);
    groupPlan.textContent='Per salutarvi a '+keetAirports[exit]+' l’undicesima sera, pernottate a Keetmanshoop entro il giorno '+(sharedTripDays-drop-1)+' insieme. Da lì proseguite in cinque fino a '+keetAirports[exit]+'. Poi la coppia riparte per Luanda e voi tre volate al Capo.';
@@ -154,7 +159,7 @@ function render(){
    return '<option value="'+value+'">G'+(index+1)+' · '+modeLabel(leg)+' · '+places[leg.a][0]+' → '+places[leg.b][0]+' · '+metric+'</option>';
  })).join('');
  const flightLegs=legs.filter(leg=>leg.type==='flight');
- get('map-flights').textContent=flightLegs.length?flightLegs.map(l=>places[l.a][0]+' → '+places[l.b][0]).join(' · '):'Nessun volo previsto';
+ get('map-flights').textContent=flightLegs.length?flightLegs.map(flightPath).join(' · '):'Nessun volo previsto';
  get('road-list').innerHTML=roadLegs.map(leg=>
    '<li><button type="button" data-road="'+legs.indexOf(leg)+'">'+places[leg.a][0]+' → '+places[leg.b][0]+' · '+fmt.format(leg.km)+' km'+(leg.guided?' · con guida':'')+'</button></li>'
  ).join('');
@@ -395,7 +400,7 @@ function renderComposer(current) {
      activity='<span>'+esc(base.agenda || (base.legs.length?'Trasferimento':base.title))+'</span>';
    }
    const km=d.legs.reduce((n,l)=>n+(l.km||0),0);
-   const metric=[km?fmt.format(km)+' km in auto':'',...d.legs.filter(l=>l.type==='flight').map(l=>l.time+' in volo')].filter(Boolean).join(' · ');
+   const metric=[km?fmt.format(km)+' km in auto':'',...d.legs.filter(l=>l.type==='flight').map(l=>l.via.length?l.time:l.time+' in volo')].filter(Boolean).join(' · ');
    const stay=d.canStay?checks(d.token+'.stay','Una notte in più qui',d.staying):'';
    return '<li class="compose-day"'+(firstChoice===i?' id="prima-scelta"':'')+'><div class="compose-date"><b>Giorno '+(i+1)+'</b><small>'+d.people+' persone'+(d.groupDay===(route==='lubango'?days.findIndex(day=>day.splitFrom):11)?' · ultimo giorno insieme':d.splitFrom?' · la coppia riparte':'')+'</small>'+stay+'</div>'+compare+'<div class="compose-columns"><div><span class="column-caption">Tragitto</span>'+transport+(metric?'<small>'+esc(metric)+'</small>':'')+'</div><div><span class="column-caption">Attività</span>'+activity+'</div></div></li>';
  });

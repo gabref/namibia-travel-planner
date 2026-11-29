@@ -32,7 +32,7 @@ check('Una notte aggiunta sposta il punto di separazione e mantiene undici giorn
   const after=composeDays(b,edits);
   assert.equal(after.length,before.length+1);
   assert.equal(after.filter(d=>d.people===5).length,11);
-  assert.notEqual(after[12].splitFrom,before[12].splitFrom);
+  assert.notEqual(after.find(d=>d.splitFrom).splitFrom,before.find(d=>d.splitFrom).splitFrom);
   assert(estimateBudget(b.id,b.choices,after).total>estimateBudget(b.id,b.choices,before).total);
 `);
 check('Il minimo usa lo stesso ambito, le stesse voci e la disponibilità del mezzo', `
@@ -112,3 +112,14 @@ check('Calendario Luanda–Lubango, tre giorni interi e arrivo vincolato al Capo
   }
   for(const target of ['g10','g11','g12'])assert(leastExpensive('lubango',false,target).branch.choices.includes(target));
 `);
+
+check('Andata in giornata via Parigi con un solo biglietto e prima notte a Luanda', `
+  for(const b of branches.filter(b=>['full','lubango'].includes(tripScope(b.id)))){
+    const days=composeDays(b);
+    const first=days[0], flight=first.legs[0];
+    assert.equal(first.night,'Luanda');
+    assert.equal(first.groupDay,1);
+    assert.equal(flightPath(flight),'Roma → Parigi → Luanda');
+    assert.match(flight.time,/Air France.*2 h.*Parigi.*in giornata/);
+    assert.equal(estimateBudget(b.id,b.choices,days).items.filter(i=>i.label.includes('Roma → Parigi → Luanda')).length,1);
+  }`);

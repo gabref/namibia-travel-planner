@@ -1,6 +1,7 @@
 const places = {
   table: ["Funivia di Table Mountain",18.4039,-33.9483],
   robben: ["Robben Island",18.368,-33.807],
+  paris: ["Parigi", 2.35, 48.86],
   rome: ["Roma", 12.25, 41.8],
   caboLedo: ["Praia de Cabo Ledo",13.22,-9.68],
   luanda: ["Luanda", 13.23, -8.84],
@@ -122,6 +123,13 @@ function sandwichLegs() {
 }
 function fly(a,b,time){return {a,b,time,type:'flight',via:[]};}
 function day(title,body,night,legs=[],sites=[]) {return {title,body,night,legs,sites};}
+function arrivalInLuanda(){
+  const flight={...fly('rome','luanda','Air France · scalo di 2 h a Parigi · arrivo in giornata'),via:['paris']};
+  return day('Arrivo a Luanda','A G1 partite da Roma in tre con Air France. Dopo uno scalo di due ore a Parigi, arrivate a Luanda lo stesso giorno e incontrate la coppia. Prima notte a Luanda.', 'Luanda',[flight],['luanda']);
+}
+function flightPath(leg){
+  return [leg.a,...leg.via,leg.b].map(id=>places[id][0]).join(' → ');
+}
 const directCoast=()=>road('okonjima','swakop',405,315,undefined,['omaruru']);
 const bay=()=>road('swakop','walvis',34,35);
 const excursion=()=>day('Dune e oceano','Tour guidato di mezza giornata tra saline, dune e laguna. La laguna è circa 55 km a sud di Walvis Bay. Distanza e guida effettive variano con la marea. Prevedere circa 4 ore per il tour, soste comprese.','Walvis Bay',sandwichLegs(),['sandwich']);
@@ -193,8 +201,7 @@ function assignTravellers(id, days) {
     const drop=Math.max(0,days.findIndex(d=>d.endCar));
     return days.map((d, i) => ({...d, people:id === 'friends' || i<=drop ? 5 : 3}));
   }
-  // The outbound flight is on G1. Arrival in Luanda on G2 is day one together.
-  const arrival = days.findIndex(d => d.legs.some(l => l.a === 'rome' && l.b === 'luanda')) + 1;
+  const arrival = days.findIndex(d => d.legs.some(l => l.a === 'rome' && l.b === 'luanda'));
   const split = arrival + sharedTripDays;
   return days.map((d, index) => {
     const groupDay = index - arrival + 1;
@@ -233,8 +240,7 @@ function buildItinerary(id,choices) {
       day('Rientro a Windhoek','Riconsegna del 4×4. Aggiungere il trasferimento all’aeroporto e il margine richiesto dal noleggiatore.','Fine circuito',[road('waterberg','windhoek',287,240)],['windhoek']));
     return days;
   }
-  days.push(day('Da Roma a Luanda','Volo con scalo e trasferimento dall’aeroporto NBJ. Le durate dei voli dipendono dalle coincidenze.','In viaggio',[fly('rome','luanda','con scalo')]),
-    day('Arrivo in Angola','Arrivate in tre e incontrate la coppia a Luanda. Sistemazione e organizzazione con la congregazione ospitante.','Luanda',[],['luanda']));
+  days.push(arrivalInLuanda());
   for(let i=0;i<5;i++)days.push(day(i===2?'Servizio e visita alla Betel':'Giornata con la congregazione',i===2?'Visita alla filiale di Talatona su prenotazione. Concordare la mezza giornata con chi vi ospita.':'Giornata riservata alla predicazione. Sede e programma da confermare con i referenti locali.','Luanda',[],i===2?['luanda']:[]));
   if(id==='airport'){
     return days.concat(

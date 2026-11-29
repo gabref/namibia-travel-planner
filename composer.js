@@ -52,6 +52,7 @@ function branchLabel(b,index) {
 function travelLabel(d) {
   if (!d.legs.length) return d.title;
   const first=d.legs[0], last=d.legs.at(-1);
+  if(d.legs.length===1 && first.type==='flight')return 'Aereo · '+flightPath(first);
   if(first.transfer && last.type==='flight')return 'Navetta + aereo · '+places[first.a][0]+' → '+places[last.b][0];
   if (first.a===last.b) return d.title+' · da '+places[first.a][0];
   const mode=first.type==='flight'?'Aereo':'Auto';

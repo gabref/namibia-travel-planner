@@ -11,7 +11,7 @@ const lubangoFields=[
 function lubangoDays(choices){
   const [start,coast,benguela,exit,target]=choices;
   const arrival=Number(target.slice(1));
-  const days=[day('Arrivo a Luanda','Il volo da Roma avviene prima dell’inizio del conteggio. Atterrate in tre e incontrate la coppia a Luanda.','Luanda',[fly('rome','luanda','con scalo')],['luanda'])];
+  const days=[arrivalInLuanda()];
   if(start!=='road2') days.push(day('Giornata a Luanda','Sistemazione e tempo con gli amici prima della partenza a G3.','Luanda'));
   if(start==='air3'){
     days.push(day('Volo da Luanda a Lubango','Trasferimento al terminal indicato sul biglietto e volo domestico. Verificate la partenza TAAG da NBJ sulla data scelta.','Lubango',[fly('luanda','lubango','circa 1 h 45')]));
