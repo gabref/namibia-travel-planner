@@ -137,24 +137,24 @@ function drawMap(){
  const xy=id=>point(places[id][1],places[id][2]);
  const svg=get('map');svg.setAttribute('viewBox','0 0 '+W+' '+H);
  svg.setAttribute('aria-label','Percorso '+presets[route].name+'. Scegli un punto o una tratta per i dettagli.');
- const parts=['<title>Itinerario in Africa australe</title><rect width="100%" height="100%" fill="#c8dcd9"/>'];
+ const parts=['<title>Itinerario in Africa australe</title><rect width="100%" height="100%" fill="#d8e4e7"/>'];
  for(const f of geography.features){const geom=f.geometry;const polys=geom.type==='Polygon'?[geom.coordinates]:geom.coordinates;
    const d=polys.map(poly=>poly.map(ring=>ring.map(([x,y],i)=>(i?'L':'M')+point(x,y).map(z=>z.toFixed(1)).join(' ')).join(' ')+'Z').join(' ')).join(' ');
-   parts.push('<path d="'+d+'" fill="'+(f.properties.iso3==='NAM'?'#e9e5cd':'#e1e2cc')+'" stroke="#aeb39a" stroke-width="1.1"/>');
+   parts.push('<path d="'+d+'" fill="'+(f.properties.iso3==='NAM'?'#ece3ce':'#f0ece0')+'" stroke="#bdb8a8" stroke-width="1.1"/>');
  }
  if(satellite){const [x,y]=point(5,-1);parts.push('<image href="./assets/southern-africa-satellite.webp" x="'+x+'" y="'+y+'" width="'+35*scale*cos+'" height="'+37*scale+'" preserveAspectRatio="none"/>');}
  for(const x of [10,15,20,25,30]){const [px]=point(x,0);parts.push('<line x1="'+px+'" x2="'+px+'" y1="0" y2="'+H+'" stroke="#7d938822" stroke-dasharray="3 5"/>');}
  for(const [txt,x,y] of [['NAMIBIA',18.1,-24.5],['ANGOLA',16,-12.5],['BOTSWANA',23.7,-23.4],['SUDAFRICA',23,-30.2],['Oceano Atlantico',10.3,-22.9]]){const [a,b]=point(x,y);parts.push('<text class="'+(txt.includes(' ')?'ocean-label':'map-country')+(satellite?' satellite':'')+'" x="'+a+'" y="'+b+'" text-anchor="middle">'+txt+'</text>');}
  const drawn=new Set();
  shown.forEach((l,i)=>{const pts=[l.a,...l.via,l.b].map(xy).map(p=>p.join(',')).join(' ');const isAir=l.type==='flight';
- parts.push('<polyline points="'+pts+'" fill="none" stroke="'+(isAir?'#3e7681':'#ac502f')+'" stroke-width="'+(isAir?2:3)+'" '+(isAir?'stroke-dasharray="6 5"':'')+' stroke-linejoin="round"/>');
+ parts.push('<polyline points="'+pts+'" fill="none" stroke="'+(isAir?'#2b607a':'#974627')+'" stroke-width="'+(isAir?2:3)+'" '+(isAir?'stroke-dasharray="6 5"':'')+' stroke-linejoin="round"/>');
  const tag=l.a+'-'+l.b;if(!drawn.has(tag)){drawn.add(tag);parts.push('<polyline class="map-route" data-leg="'+i+'" tabindex="0" role="button" aria-label="'+modeLabel(l)+' · '+places[l.a][0]+' verso '+places[l.b][0]+'" points="'+pts+'" fill="none" stroke="transparent" stroke-width="12"/>');}});
  const labels=[];
  nodes.forEach((id,i)=>{const [x,y]=xy(id);const nm=id==='aus'&&selected.includes('split')?'Aus · notte':places[id][0],len=nm.length*6.7+4;
  const spots=[[12,-8],[12,16],[-len-12,-7],[-len-12,18],[9,-20],[9,32]];
  const loc=spots.find(([dx,dy])=>{const l=x+dx,t=y+dy-11;return l>=1 && l+len<W-2 && t>=1 && t+13<H && labels.every(r=>l+len<r[0]||l>r[2]||t+13<r[1]||t>r[3]) && nodes.every(other=>other===id||(()=>{const [ox,oy]=xy(other);return ox+7<l||ox-7>l+len||oy+7<t||oy-7>t+13;})());});
  if(loc){const [dx,dy]=loc;labels.push([x+dx,y+dy-11,x+dx+len,y+dy+2]);parts.push('<text class="map-label" x="'+(x+dx)+'" y="'+(y+dy)+'">'+nm+'</text>');}
- parts.push('<g class="map-point" tabindex="0" role="button" data-point="'+id+'" aria-label="Tappa '+(i+1)+' '+nm+'"><title>'+nm+'</title><circle cx="'+x+'" cy="'+y+'" r="9" fill="#a74b2a" stroke="#fff8e8" stroke-width="2"/><text x="'+x+'" y="'+(y+3.5)+'" text-anchor="middle">'+(i+1)+'</text></g>');});
+ parts.push('<g class="map-point" tabindex="0" role="button" data-point="'+id+'" aria-label="Tappa '+(i+1)+' '+nm+'"><title>'+nm+'</title><circle cx="'+x+'" cy="'+y+'" r="9" fill="#974627" stroke="#fff8e8" stroke-width="2"/><text x="'+x+'" y="'+(y+3.5)+'" text-anchor="middle">'+(i+1)+'</text></g>');});
  // Put distances on the diagram where labels can clear both towns and other distances.
  const labelledRoads=new Set();
  for(const leg of shown.filter(leg=>leg.type==='road')){
