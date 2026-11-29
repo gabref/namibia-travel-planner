@@ -211,14 +211,53 @@ function composeDays(branch, edits={}, minimal=false) {
   });
   return assignTravellers(branch.id,withStays);
 }
+// A compact plan can grow before Cape Town only when a catalogued schedule
+// keeps every existing day and inserts one stop before the G12 deadline.
+function singleCompactStop(shorter,longer){
+  const end=Number(longer.choices[4].slice(1))-1;
+  for(let i=end-1;i>=1;i--){
+    const stop=longer.base[i];
+    if(!stop.spareNight && !(i===1 && stop.night==='Luanda'))continue;
+    if(stop.night!==longer.base[i-1].night)continue;
+    if(shorter.keys.every((key,j)=>key===longer.keys[j+(j>=i?1:0)]))return i;
+  }
+  return -1;
+}
+function changeableDays(branch,plan){
+  const add=new Map(),remove=new Map();
+  const drop=plan.findIndex(d=>d.endCar);
+  plan.forEach((d,i)=>{
+    if(!d.canStay)return;
+    const key=d.token+'.stay';
+    let end=i;
+    while(end+1<plan.length && plan[end+1].baseIndex===d.baseIndex)end++;
+    if(d.staying<30 && !(branch.id==='upington' && i<drop && drop>=sharedTripDays-1)){
+      add.set(end,{key,count:d.staying+1});
+    }
+    if(d.staying)remove.set(end,{key,count:d.staying-1});
+  });
+  if(branch.id==='lubango'){
+    for(const alt of branches){
+      if(alt.id!=='lubango' || alt.choices[0].slice(0,-1)!==branch.choices[0].slice(0,-1) ||
+         !alt.choices.slice(1,4).every((v,j)=>v===branch.choices[j+1]))continue;
+      const delta=alt.base.length-branch.base.length;
+      if(Math.abs(delta)!==1)continue;
+      const i=delta>0?singleCompactStop(branch,alt):singleCompactStop(alt,branch);
+      if(i>=0)(delta>0?add:remove).set(delta>0?i-1:i,{branch:alt});
+    }
+  }
+  return {add,remove};
+}
 function leastExpensive(scope, ownCar, arrivalTarget, shorterCape='0', priceSelected=null, dateEdits={}) {
   let best=null;
+  const requiredStays=Object.entries(dateEdits).filter(([key,value])=>key.endsWith('.stay') && stayCount(value)>0);
   for (const b of branches) {
     if (arrivalTarget && scope==='lubango' && !b.choices.includes(arrivalTarget)) continue;
     if (tripScope(b.id)!==scope || (!ownCar && b.id==='airport')) continue;
     // Optional paid visits and detours have non-negative costs. Omitting them
     // gives the minimum for this branch, including shared fuel and park entry.
     const days=composeDays(b,{...dateEdits,'shorter-cape':shorterCape},true);
+    if(requiredStays.some(([key,value])=>!days.some(d=>d.token+'.stay'===key && d.staying===stayCount(value))))continue;
     const total=priceSelected?priceSelected(b,days):estimateBudget(b.id,b.choices,days).total;
     if(total===null)continue;
     if (!best || total<best.total) best={branch:b,total};

@@ -223,3 +223,11 @@ html { scroll-padding-top: 7rem; }
 
 .day-place { display: block; margin-block-start: .35rem; padding: .35rem .6rem; min-height: 44px; color: #175649; background: transparent; border: 1px solid #b9cdc4; border-radius: 4px; font: inherit; cursor: pointer; }
 .catalog-panel [hidden], #map-ferries[hidden] { display: none; }
+
+.extend-plan { margin: 1rem 0; padding: .85rem; border: 1px solid var(--line); border-radius: 4px; }
+.extend-plan label { display: block; margin-bottom: .4rem; font-weight: 600; }
+.extend-plan div { display: flex; gap: .5rem; flex-wrap: wrap; }
+.extend-plan select, .extend-plan button { min-height: 44px; max-width: 100%; font: inherit; border-radius: 4px; }
+.extend-plan select { flex: 1 1 12rem; min-width: 0; padding: .4rem; }
+.extend-plan button { padding: .4rem .8rem; background: #175649; color: white; border: 0; cursor: pointer; }
+.extend-plan small { display: block; margin-top: .45rem; }

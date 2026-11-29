@@ -373,6 +373,13 @@ function renderGuides(){
 }
 function renderComposer(current) {
  const scope=tripScope(route);
+ const span=changeableDays(current,baseDays);
+ const stop=get('extend-stop'),previous=stop.selectedOptions[0]?.dataset.stop;
+ stop.innerHTML=Array.from(span.add.keys()).sort((a,b)=>a-b).map(i=>'<option value="'+i+'" data-stop="'+baseDays[i].token+'">Dopo G'+(i+1)+' · '+esc(baseDays[i].night)+'</option>').join('');
+ const match=Array.from(stop.options).find(o=>o.dataset.stop===previous);
+ if(match)stop.value=match.value;
+ get('extend-plan').hidden=!span.add.size;
+ get('extend-hint').textContent=route==='lubango'?'Prima del Capo puoi aggiungere soste compatibili con i tre giorni di predicazione e l’arrivo entro G12. Dopo l’arrivo puoi prolungare il soggiorno.':'Ogni giorno aggiunto include una notte nella località scelta.';
  get('lubango-fields').hidden=route!=='lubango';
  if(route==='lubango'){
    get('lubango-selects').innerHTML=lubangoFields.map((field,i)=>{
@@ -433,7 +440,8 @@ function renderComposer(current) {
    }
    const km=d.legs.filter(l=>l.type==='road').reduce((n,l)=>n+l.km,0);
    const metric=[km?fmt.format(km)+' km in auto':'',...d.legs.filter(l=>l.type==='flight').map(l=>l.via.length?l.time:l.time+' in volo')].filter(Boolean).join(' · ');
-   const stay=d.canStay?checks(d.token+'.stay',d.staying>1?d.staying+' notti in più qui':'Una notte in più qui',d.staying):'';
+   const stay=(span.add.has(i)?'<button type="button" class="day-place" data-extend="'+i+'">+ Un giorno qui</button>':'')+
+     (span.remove.has(i)?'<button type="button" class="day-place" data-shorten="'+i+'">Rimuovi questo giorno</button>':'');
    let move='';
    if(i>0 && baseDays[i].legs.length){
      const choices=transferDateChoices(current,baseDays,i);
@@ -486,7 +494,27 @@ get('compose-days').onchange=e=>{
  if(control.hasAttribute('data-move'))moveTransfer(Number(control.dataset.move),Number(control.value));
  else updateComposition(control);
 };
+function resizePlan(index,adding){
+ const options=changeableDays(activeBranch(route,selected),baseDays);
+ const change=(adding?options.add:options.remove).get(index);
+ if(!change)return;
+ const location=baseDays[index].night;
+ const removedVisits=!adding && days[index].additions.length;
+ if(change.branch)selected=[...change.branch.choices];
+ else edits[change.key]=String(change.count);
+ saveState();render();
+ const focusIndex=adding?index+1:Math.max(0,index-1);
+ const nextStop=get('extend-stop').querySelector('option[value="'+focusIndex+'"]');
+ if(nextStop)nextStop.selected=true;
+ const row=get('compose-days').children[focusIndex];
+ const message=adding?'Aggiunto G'+(index+2)+' a '+location+'.':'Rimosso G'+(index+1)+' a '+location+'.';
+ get('minimum-result').textContent=message+' Il viaggio dura '+days.length+' giorni.'+(removedVisits?' Nel catalogo puoi riassegnare le visite del giorno rimosso.':'');
+ row.tabIndex=-1;row.focus({preventScroll:true});row.scrollIntoView({block:'center'});
+}
+get('extend-plan').onsubmit=e=>{e.preventDefault();resizePlan(Number(get('extend-stop').value),true);};
 get('compose-days').onclick=e=>{
+ const extend=e.target.closest('[data-extend],[data-shorten]');
+ if(extend){resizePlan(Number(extend.dataset.extend??extend.dataset.shorten),extend.hasAttribute('data-extend'));return;}
  const add=e.target.closest('[data-add-place]');
  if(add){selectCatalog(catalogId,baseDays[Number(add.dataset.addPlace)].token);return;}
  const early=e.target.closest('[data-early-flight]');
@@ -514,9 +542,9 @@ get('own-car').onchange=e=>{ownCar=e.target.checked;get('minimum-result').textCo
 get('minimize').onclick=()=>{
  const shorterCape=edits['shorter-cape'] || '0';
  const custom=Object.keys(picks).length>0;
- const dateEdits=Object.fromEntries(Object.entries(edits).filter(([key])=>key==='luanda-shift'||(custom && key.endsWith('.stay'))));
+ const dateEdits=Object.fromEntries(Object.entries(edits).filter(([key])=>key==='luanda-shift'||key.endsWith('.stay')));
  const best=leastExpensive(tripScope(route),ownCar,route==='lubango'?selected[4]:null,shorterCape,custom?selectedTripPrice:null,dateEdits);
- if(!best){get('minimum-result').textContent='Nessuna combinazione confrontabile mantiene tutte le visite. Controlla i giorni nel catalogo.';return;}
+ if(!best){get('minimum-result').textContent='Nessuna combinazione confrontabile mantiene tutte le soste e le visite scelte.';return;}
  route=best.branch.id;selected=[...best.branch.choices];edits={...dateEdits,'shorter-cape':shorterCape};minimal=true;
  saveState();render();
  get('minimum-result').textContent='Combinazione più economica tra quelle disponibili · '+euro.format(best.total)+' stimati a persona. Puoi modificare qualsiasi scelta qui sotto.';

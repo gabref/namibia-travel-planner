@@ -6,8 +6,8 @@
 <title>Atlante Namibia · Pianifica il viaggio</title>
 <meta name="description" content="Confronta gli itinerari tra Angola, Namibia e Sudafrica. Scegli le tappe e scopri mappe, pernottamenti e tempi di viaggio.">
 <link rel="preload" href="./assets/fonts/castoro-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./style.css?v=1f34d1eb60">
-<script defer src="./travel.js?v=1f1686999f"></script><script defer src="./lubango.js"></script><script defer src="./budget.js?v=a0b798596b"></script><script defer src="./composer.js?v=076345cd09"></script><script defer src="./map-zoom.js?v=d5e234245f"></script><script defer src="./possibilities.js?v=c83cee6098"></script><script defer src="./app.js?v=bff5ac8b87"></script>
+<link rel="stylesheet" href="./style.css?v=85e6607271">
+<script defer src="./travel.js?v=1f1686999f"></script><script defer src="./lubango.js"></script><script defer src="./budget.js?v=a0b798596b"></script><script defer src="./composer.js?v=eb7e1fb74c"></script><script defer src="./map-zoom.js?v=d5e234245f"></script><script defer src="./possibilities.js?v=c83cee6098"></script><script defer src="./app.js?v=05c3cb6685"></script>
 <script defer src="./catalog-ui.js?v=f40535e1f4"></script>
 </head><body>
 <header><div class="wrap nav"><a class="brand" href="#inizio">Atlante Namibia</a><nav aria-label="Navigazione"><a href="#planner">Itinerari</a><a href="#destinazioni">Destinazioni</a><a href="#guida">Guida pratica</a></nav><a class="nav-cta" href="#planner">Apri il planner</a></div></header>
@@ -35,6 +35,7 @@
 <div class="section-title"><h2 id="compose-title">Componi il viaggio</h2><a href="#map-panel">Vedi mappa</a></div>
 <p>Ogni riga è un giorno. Cambia un tragitto per vedere le tappe che puoi raggiungere da lì. Dove sono disponibili entrambi i mezzi, confronta il totale in auto e in aereo. Usa «Sposta al giorno» accanto a una tratta per anticiparla o posticiparla. Le date disponibili tengono conto delle altre tappe.</p>
 <fieldset id="lubango-fields" hidden><legend>Luanda, Lubango e il Capo</legend><div id="lubango-selects"></div><p id="lubango-dates"></p></fieldset>
+<form id="extend-plan" class="extend-plan"><label for="extend-stop">Dove vuoi fermarti un giorno in più?</label><div><select id="extend-stop"></select><button type="submit">Aggiungi un giorno</button></div><small id="extend-hint"></small></form>
 <div class="compose-tools"><div><p id="minimum-scope"></p><label id="own-car-label"><input id="own-car" type="checkbox">Includi l’ipotesi con auto già disponibile a Luanda</label></div><button id="minimize" type="button">Configura il più economico</button></div>
 <a class="catalog-jump" href="#catalog-editor">Scegli luoghi dalla mappa</a><p id="minimum-result" role="status"></p><a id="jump-choice" href="#prima-scelta" hidden>Vai alla prima scelta di percorso ↓</a><ol id="compose-days"></ol></section><div class="map-panel" id="map-panel"><div class="mapbar"><strong>Mappa del percorso</strong><div class="maptools"><button id="scope" aria-pressed="false">Intero viaggio</button><button id="sat" aria-pressed="false">Satellite</button></div></div><div class="catalog-panel"><label class="catalog-layer"><input type="checkbox" id="show-possibilities" checked><span class="catalog-key" aria-hidden="true">+</span> Luoghi possibili sulla mappa</label>
 <details id="catalog-editor"><summary>Scegli un luogo e il giorno<span id="catalog-count"></span></summary>

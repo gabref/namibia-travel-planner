@@ -253,3 +253,42 @@ check('I punti coincidenti o vicini al limite di zoom restano separati e toccabi
     }
   }
 `);
+check('Aggiungere più giornate alla sosta sposta le tappe e permette di togliere un giorno alla volta', `
+  const b=activeBranch('overland',['flyLubango']),edits={'luanda-shift':'4'};
+  const original=composeDays(b,edits),price=estimateBudget(b.id,b.choices,original).total;
+  const anchor=original.findIndex(d=>d.legs.some(l=>l.b==='lubango'));
+  let i=anchor;
+  while(original[i+1]?.baseIndex===original[anchor].baseIndex)i++;
+  let ds=original;
+  for(let n=1;n<=2;n++){
+    const change=changeableDays(b,ds).add.get(i+n-1);
+    edits[change.key]=String(change.count);
+    ds=composeDays(b,edits);
+    assert.equal(ds.length,original.length+n);
+    assert.equal(ds[i+n].night,'Lubango');
+    assert.equal(ds[i+n+1].token,original[i+1].token);
+  }
+  assert(estimateBudget(b.id,b.choices,ds).total>price);
+  for(let n=2;n>0;n--){
+    const change=changeableDays(b,ds).remove.get(i+n);
+    edits[change.key]=String(change.count);
+    ds=composeDays(b,edits);
+  }
+  assert.deepEqual(ds,original);
+`);
+check('Il programma breve può crescere prima del Capo fino a G12 e poi al Capo', `
+  const start=activeBranch('lubango',['air3','pass','skipMinistry','nam','g10']);
+  let b=start;
+  for(let arrival=11;arrival<=12;arrival++){
+    const plan=composeDays(b),i=plan.findLastIndex(d=>d.night==='Lubango');
+    const longer=changeableDays(b,plan).add.get(i).branch;
+    assert.equal(longer.choices[4],'g'+arrival);
+    assert.equal(longer.base.length,b.base.length+1);
+    assert.equal(longer.base[i+1].night,'Lubango');
+    assert.deepEqual(changeableDays(longer,composeDays(longer)).remove.get(i+1).branch.keys,b.keys);
+    b=longer;
+  }
+  const plan=composeDays(b);
+  assert([...changeableDays(b,plan).add.keys()].every(i=>i>=11));
+  assert(plan.slice(3,6).every(d=>d.lubangoService));
+`);
