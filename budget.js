@@ -16,7 +16,7 @@ const dieselRates = {
   NA: {name:'Namibia', localPrice:'30,86 N$', euro:localToEuro(30.86), source:'https://www.globalpetrolprices.com/Namibia/diesel_prices/'},
   ZA: {name:'Sudafrica', localPrice:'33,62 R', euro:localToEuro(33.62), source:'https://www.globalpetrolprices.com/South-Africa/diesel_prices/'}
 };
-const angolanStops = new Set(['luanda','sumbe','benguela','lubango','leba','tundavala']);
+const angolanStops = new Set(['caboLedo','luanda','sumbe','benguela','lubango','leba','tundavala']);
 const southAfricanStops = new Set(['springbok','clan','cape','chapmans','capepoint','boulders','fransch']);
 
 function fuelByCountry(route, days) {
@@ -27,7 +27,7 @@ function fuelByCountry(route, days) {
     let country = 'NA';
     if (angolanStops.has(leg.a) || angolanStops.has(leg.b)) country = 'AO';
     if (southAfricanStops.has(leg.a) || southAfricanStops.has(leg.b)) country = 'ZA';
-    const included = leg.transfer || leg.guided || (route !== 'airport' && (country === 'AO' || leg.a === 'oshikango')) ||
+    const included = leg.transfer || leg.guided || (!['airport','lubango'].includes(route) && (country === 'AO' || leg.a === 'oshikango')) ||
       (country === 'ZA' && route !== 'overland');
     const distances = totals[country+'-'+people] ??= {country, people, km:{rental:0, included:0}};
     distances.km[included ? 'included' : 'rental'] += leg.km;
@@ -112,20 +112,38 @@ function estimateBudget(route, selected, days) {
     items.push({label, amount: Math.round(value)});
   }
   const flights = days.flatMap(d => d.legs.filter(l => l.type === 'flight'));
+  const compact=route==='lubango';
+  const viaNamibia=compact && selected.includes('nam');
   for (const leg of flights) {
+    if(compact && leg.a==='lubango' && leg.b==='luanda'){
+      add('Volo Lubango → Città del Capo via Luanda · biglietto con scalo',localToEuro(11583));
+      continue;
+    }
+    if(compact && leg.a==='luanda' && leg.b==='cape')continue;
     const [price, label] = airFares[({wdh:'windhoek',wvb:'walvis'}[leg.a] || leg.a) + '-' + leg.b];
     add('Volo · ' + label, price);
   }
   const landOnly = route === 'friends';
   const overland = route === 'overland';
   const carAtCape = !exit && ((overland && !selected.includes('flySouth')) || selected.includes('roadSouth'));
-  if (route !== 'airport') {
+  if(compact){
+    const rental=days.filter(d=>d.angolaRental);
+    if(rental.length){
+      add('4×4 Luanda → Lubango · '+rental.length+' giorni a 236,70 € per il mezzo, divisi in cinque',rental.reduce((sum,d)=>sum+236.7/d.people,0));
+      add('Riconsegna a Lubango · accantonamento ipotizzato 300 € per veicolo',300/rental[0].people);
+    }
+    if(viaNamibia){
+      add('Trasferimento Lubango → Ondangwa · ipotesi con carburante incluso',150);
+      add('Consegna del mezzo a Ondangwa · accantonamento',500/5);
+    }
+  }
+  if (route !== 'airport' && (!compact || viaNamibia)) {
     const firstRentalDay = landOnly ? 0 : days.findIndex(d =>
       d.night === 'Ondangwa' || d.legs.some(l => l.type === 'flight' && l.b === 'windhoek'));
     const capeFlightDay = days.findIndex(d => d.legs.some(l => l.type === 'flight' && l.b === 'cape'));
     const northernReturn = route === 'angola' && !selected.includes('coast');
     const departureDay = days.findIndex(d => d.legs.some(l => l.a === 'cape' && l.b === 'rome'));
-    const returnDay = exit ? days.findIndex(d=>d.endCar) : carAtCape ? departureDay : landOnly ? days.length - 1 : capeFlightDay - Number(northernReturn);
+    const returnDay = exit ? days.findIndex(d=>d.endCar) : carAtCape ? departureDay : landOnly ? days.length - 1 : capeFlightDay - Number(northernReturn || viaNamibia);
     const rentalDays = days.slice(firstRentalDay, returnDay + 1);
     const billableDays = Math.max(6, rentalDays.length);
     const pickupPeople = days[firstRentalDay].people;
@@ -161,12 +179,12 @@ function estimateBudget(route, selected, days) {
     else if (night === 'Okonjima') lodging += localToEuro(880 + 385);
     else if (night.includes('Spitzkoppe')) lodging += localToEuro(320);
     else if (/Sesriem/.test(night)) lodging += localToEuro(670);
-    else if (['Luanda', 'Lubango', 'Città del Capo', 'Sumbe', 'Benguela', 'Springbok', 'Clanwilliam'].includes(night)) lodging += 45;
+    else if (['Luanda', 'Lubango', 'Città del Capo', 'Sumbe', 'Cabo Ledo', 'Benguela', 'Springbok', 'Clanwilliam'].includes(night)) lodging += 45;
     else lodging += 30;
   }
   add('Pernottamenti · ' + paidNights + ' notti a terra', lodging);
   add('Pasti e acqua · ipotesi', (landOnly ? days.length : paidNights + 1) * 25);
-  add('Visto Namibia · adulto italiano', localToEuro(1600));
+  if(!compact || viaNamibia)add('Visto Namibia · adulto italiano', localToEuro(1600));
 
   const sites = days.flatMap(d => d.sites);
   const parkForSite = {etosha:'Etosha', sossusvlei:'Namib', sesriem:'Namib', fish:'Canyon', waterberg:'Waterberg'};
@@ -211,10 +229,15 @@ function estimateBudget(route, selected, days) {
   const note = landOnly
     ? 'Circuito di riferimento del PDF. Simulazione per cinque sul posto, senza voli internazionali.'
     : 'Quota per uno di voi tre, da Roma a Roma. A Luanda si unisce la coppia. Le spese del veicolo seguono il numero di presenti per giornata. Il rientro separato della coppia a Luanda è da organizzare e quotare a parte.';
+  if(compact)return {total,items,fuel,note:'Stima per uno di voi tre, compresi i voli Roma–Luanda e Città del Capo–Roma. I giorni si contano dall’arrivo a Luanda. Il viaggio separato della coppia è da quotare a parte.'+(selected.includes('air3')?'':' Il supplemento di riconsegna del 4×4 è provvisorio. Richiedete conferma scritta per cinque posti, disponibilità e prezzo Luanda–Lubango.')};
   return {total, items, note:route === 'airport' ? note+' Stima con auto già disponibile per cinque. Comprende il gasolio di andata in Angola e Namibia. Permessi del mezzo, copertura oltreconfine ed eventuale noleggio sono da quotare.' : note, fuel};
 }
 
 function budgetSourcesHtml(route,selected=[]) {
+  if(route==='lubango')return '<p>Per il 4×4 abbiamo preso come riferimento un Hilux a Luanda da 236,70 € al giorno. Ritiro e riconsegna contano entrambi come giorni di noleggio. Per la riconsegna a Lubango accantoniamo 300 € per veicolo, ipotesi da sostituire con il preventivo. La presenza di un noleggiatore a Lubango non conferma la disponibilità di sola andata. '+link('Tariffe indicative a Luanda','https://www.travelpitstop.com/en/4x4/angola/city/luanda.aspx')+' · '+link('Noleggio a Lubango','https://www.formulasul.com/')+'.</p>'+
+    '<p>Tempi stradali prima delle soste. Per Cabo Ledo–Sumbe usiamo una stima di percorso. Il diesel è calcolato sui chilometri in auto a 12 l/100 km con il 15% di margine. '+link('Tratte angolane',sources.aoRoutes[1])+'.</p>'+
+    '<p>Luanda–Lubango diretto dura circa 1 h 45. Per Lubango–Città del Capo con scalo usiamo 11.583 rand a persona, riferimento osservato per il 27 aprile 2027, da riquotare sulle vostre date. Verificate un biglietto con coincidenza protetta e arrivo nella giornata scelta. Per Windhoek–Città del Capo il riferimento è 160 € a persona. '+link('Volo Luanda–Lubango','https://www.flightsfrom.com/NBJ-SDD')+' · '+link('Collegamenti Lubango–Città del Capo','https://www.flightconnections.com/flights-from-sdd-to-cpt')+' · '+link('Riferimento tariffario con scalo','https://www.skyscanner.co.za/routes/sdd/cpt/lubango-to-cape-town.html')+' · '+link('Tariffe da Windhoek',airFares['windhoek-cape'][3])+'.</p>'+
+    '<p>Via Etosha il primo 4×4 viene lasciato a Lubango. Per il raccordo fino a Ondangwa ipotizziamo 150 € a testa. In Namibia stimiamo 106,50 € al giorno per un secondo 4×4, con tariffa minima di sei giorni, più 500 € per la consegna a Ondangwa per gruppo. Confermate mezzi, valico, ingresso al parco e restituzione a Windhoek. '+ref('rate')+'.</p>';
   const exit=keetExit(selected);
   if(route==='upington' && exit){
     const fare=airFares[(exit==='keetWalvis'?'walvis':'windhoek')+'-cape'];

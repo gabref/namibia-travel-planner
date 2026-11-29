@@ -27,7 +27,7 @@ const dests = {
  cape:['Città del Capo','Sudafrica','Table Mountain, Boulders e la penisola.','Una giornata per la penisola, una per la città e una per Robben Island o i vigneti. Controllate il vento e lo stato della funivia prima di salire. Per l’adulto internazionale, da novembre 2026 a ottobre 2027 Boulders costa 282 rand e Cape of Good Hope 592 rand. La funivia ha un biglietto separato.','cape','cape']
 };
 const icons={sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>',mountain:'<path d="M2 20 10 5l4 8 2-3 6 10H2Zm5-9 3 2 2-3"/>',route:'<circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 5h8a4 4 0 0 1 0 8H9a3 3 0 0 0 0 6h8"/>',book:'<path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14"/>'};
-let photos={},geography={features:[]},route='safari',selected=[],days=[],satellite=false,whole=false,expanded=false;
+let photos={},geography={features:[]},route='lubango',selected=[],days=[],satellite=false,whole=false,expanded=false;
 let edits={}, minimal=false, ownCar=false;
 let mapWidth=820;
 let activeLeg = null;
@@ -35,7 +35,7 @@ let regional = false;
 const euro = new Intl.NumberFormat('it-IT', {style:'currency', currency:'EUR', useGrouping:'always', maximumFractionDigits:0});
 function readState(){
  get('minimum-result').textContent='';
- const q=new URLSearchParams(location.search);route=Object.hasOwn(presets,q.get('p'))?q.get('p'):'safari';
+ const q=new URLSearchParams(location.search);route=Object.hasOwn(presets,q.get('p'))?q.get('p'):'lubango';
  edits={}; minimal=q.get('min')==='1'; ownCar=q.get('car')==='1';
  for(const pair of (q.get('ed')||'').slice(0,12000).split(',')){
    const [key,value]=pair.split('~');
@@ -45,7 +45,10 @@ function readState(){
  whole=route!=='friends'&&(!q.has('area')||q.get('area')==='all');
  regional=route!=='friends'&&q.get('area')==='africa';
  const tokens=q.has('t')?q.get('t').split(','):presets[route].defaults;
- selected=presets[route].options.filter(k=>tokens.includes(k));
+ if(route==='lubango'){
+   const requested=lubangoFields.map(f=>tokens.find(k=>Object.hasOwn(f.values,k)));
+   selected=activeBranch(route,requested)?requested:[...presets.lubango.defaults];
+ }else selected=presets[route].options.filter(k=>tokens.includes(k));
  retainKeetExit(keetExit(tokens));
 }
 function retainKeetExit(exit){
@@ -67,7 +70,7 @@ function mapsUrl(a,b,via=[]){
 }
 function modeLabel(leg){
  if(leg.type==='flight')return 'Aereo';
- if(leg.transfer)return 'Navetta';
+ if(leg.transfer)return leg.transferName || 'Navetta';
  return leg.guided?'Auto con guida':'Auto';
 }
 function travelLink(leg){
@@ -119,7 +122,9 @@ function render(){
  renderComposer(branch);
  const splitIndex=days.findIndex(d=>d.splitFrom);
  const groupPlan=get('group-plan');
- if(splitIndex>=0){
+ if(route==='lubango'){
+   groupPlan.textContent='G1 è il giorno in cui voi tre arrivate a Luanda. Siete in cinque da G1 a G'+splitIndex+'. A G'+(splitIndex+1)+' vi salutate a '+days[splitIndex].splitFrom+' e voi tre arrivate a Città del Capo.';
+ }else if(splitIndex>=0){
    const first=days.findIndex(d=>d.groupDay===1);
    groupPlan.textContent='Roma → Luanda in 3. Dal G'+(first+1)+' al G'+splitIndex+' siete in 5 (11 giorni insieme). Al G'+(splitIndex+1)+' la coppia inizia il rientro a Luanda da '+days[splitIndex].splitFrom+' e voi proseguite in 3.';
  }else if(route==='upington' && exit){
@@ -136,7 +141,7 @@ function render(){
  const km=roadLegs.reduce((s,l)=>s+l.km,0), minutes=roadLegs.reduce((s,l)=>s+l.min,0);
  const budget=estimateBudget(route,selected,days);
  get('trip-price').textContent=euro.format(budget.total)+(route==='upington'?' a persona · estensione':' stimati a persona');
- get('trip-meta').textContent=days.length+' giorni · '+fmt.format(km)+' km su strada'+(route==='friends'?' · voli esclusi':'');
+ get('trip-meta').textContent=(route==='lubango'?'Al Capo a G'+(splitIndex+1)+' · ':'')+days.length+' giorni · '+fmt.format(km)+' km su strada'+(route==='friends'?' · voli esclusi':'');
  get('budget-note').textContent=budget.note;
  showFuel(budget.fuel);
  get('budget-lines').innerHTML=budget.items.map(item=>'<div><dt>'+esc(item.label)+'</dt><dd>'+euro.format(item.amount)+'</dd></div>').join('')+
@@ -160,11 +165,11 @@ function render(){
  get('cards').innerHTML=stops.map(id=>'<button class="card" data-place="'+id+'">'+picture(id)+'<span class="card-copy"><span class="category">'+dests[id][1]+'</span><h3>'+dests[id][0]+'</h3><small>'+dests[id][2]+'</small></span></button>').join('');
  get('place-count').textContent=stops.length+' destinazioni';
  get('plan-title').textContent=exit?'Da Keetmanshoop al Capo via '+keetAirports[exit]:selected.includes('roadSouth') ? 'Fino al Capo in auto via '+(days.some(d=>d.night==='Walvis Bay')?'Walvis Bay':'Windhoek') : route==='overland' && (selected.includes('flySouth') || selected.includes('flyLubango')) ? 'Da Luanda al Capo in auto e aereo' : presets[route].name;
- get('plan-note').textContent=(days.length-1)+' pernottamenti. '+(route==='upington'?'Estensione da Keetmanshoop a Città del Capo via '+(keetAirports[exit]||'Upington')+'. ':route==='friends'?'Circuito tratto dal PDF degli amici. Le modifiche selezionate si aggiungono al programma originale. ':'Partenza e rientro a Roma. Cinque giorni con la congregazione. Le soste e le giornate aggiunte sono riportate qui sotto. ' )+'I tempi su strada sono indicativi. Le singole tratte riportano la fonte o la dicitura «Stima di itinerario». Aggiungete soste, safari liberi, trasferimenti locali non elencati e attese alla frontiera.'+(['friends','overland','upington'].includes(route)?'':' Le uscite a scelta a Robben Island o nei vigneti sono escluse dai chilometri su strada.');
+ get('plan-note').textContent=(days.length-1)+' pernottamenti. '+(route==='upington'?'Estensione da Keetmanshoop a Città del Capo via '+(keetAirports[exit]||'Upington')+'. ':route==='friends'?'Circuito tratto dal PDF degli amici. Le modifiche selezionate si aggiungono al programma originale. ':route==='lubango'?'Arrivo a Luanda a G1. Tre giorni interi di predicazione a Lubango. Il soggiorno al Capo e il volo di ritorno seguono la giornata di arrivo selezionata. ':'Partenza e rientro a Roma. Cinque giorni con la congregazione. Le soste e le giornate aggiunte sono riportate qui sotto. ' )+'I tempi su strada sono indicativi. Le singole tratte riportano la fonte o la dicitura «Stima di itinerario». Aggiungete soste, safari liberi, trasferimenti locali non elencati e attese alla frontiera.'+(['friends','overland','upington'].includes(route)?'':' Le uscite a scelta a Robben Island o nei vigneti sono escluse dai chilometri su strada.');
  get('timeline').innerHTML=days.map((d,i)=>{
    const totals=d.legs.filter(l=>l.type==='road').reduce((s,l)=>s+l.km,0);
    const legText=d.legs.map(l=>'<div class="leg"><strong>'+places[l.a][0]+' → '+places[l.b][0]+'</strong><span>'+(l.type==='road'?modeLabel(l)+' · '+l.km+' km · '+hours(l.min):'Aereo · '+l.time+' · circa '+flightDistance(l))+'</span>'+(l.type==='road'?travelLink(l)+' '+(l.sourceUrl?link(sources[l.source][0],l.sourceUrl):l.source?ref(l.source):'<span>Stima di itinerario</span>'):'')+'</div>').join('');
-   return '<details class="day" '+(expanded?'open':'')+'><summary><span class="daynum">G '+String(i+1).padStart(2,'0')+'</span>'+(d.splitFrom?'La coppia riparte · ':'')+d.title+(totals?'<span class="day-dist">'+fmt.format(totals)+' km</span>':'')+'</summary><div class="day-body"><p><strong>'+d.people+' viaggiatori</strong>'+(d.groupDay?' · Giorno '+d.groupDay+' di '+sharedTripDays+' con la coppia':'')+'</p>'+(d.splitFrom?'<p>Da '+esc(d.splitFrom)+' la coppia parte per Luanda. Le tratte seguenti sono quelle di voi tre.</p>':'')+'<p>'+d.body+'</p>'+legText+'<p><strong>'+((i===days.length-1)?'Arrivo':'Notte')+'</strong> · '+d.night+'</p></div></details>';
+   return '<details class="day" '+(expanded?'open':'')+'><summary><span class="daynum">G '+String(i+1).padStart(2,'0')+'</span>'+(d.splitFrom?'La coppia riparte · ':'')+d.title+(totals?'<span class="day-dist">'+fmt.format(totals)+' km</span>':'')+'</summary><div class="day-body"><p><strong>'+d.people+' viaggiatori</strong>'+(d.groupDay?' · Giorno '+d.groupDay+' di '+(route==='lubango'?splitIndex:sharedTripDays)+' con la coppia':'')+'</p>'+(d.splitFrom?'<p>Da '+esc(d.splitFrom)+' la coppia parte per Luanda. Le tratte seguenti sono quelle di voi tre.</p>':'')+'<p>'+d.body+'</p>'+legText+'<p><strong>'+((i===days.length-1)?'Arrivo':'Notte')+'</strong> · '+d.night+'</p></div></details>';
  }).join('');
  get('expand').textContent=expanded?'Comprimi tutti':'Espandi tutti';
  drawMap();
@@ -339,9 +344,18 @@ function renderGuides(){
 }
 function renderComposer(current) {
  const scope=tripScope(route);
+ get('lubango-fields').hidden=route!=='lubango';
+ if(route==='lubango'){
+   get('lubango-selects').innerHTML=lubangoFields.map((field,i)=>{
+     const disabled=selected[0]==='air3' && (i===1||i===2);
+     return '<label>'+field.label+'<select data-lubango="'+i+'" '+(disabled?'disabled':'')+'>'+ (disabled?'<option>Si vola direttamente a Lubango</option>':Object.entries(field.values).map(([id,name])=>'<option value="'+id+'" '+(selected[i]===id?'selected':'')+'>'+name+'</option>').join(''))+'</select></label>';
+   }).join('');
+   const first=days.findIndex(d=>d.lubangoService)+1;
+   get('lubango-dates').textContent='Predicazione a Lubango da G'+first+' a G'+(first+2)+'. Arrivo previsto al Capo a '+selected[4].toUpperCase()+'. Voli e disponibilità da verificare sulle date effettive.';
+ }
  get('own-car-label').hidden=scope!=='full';
  get('own-car').checked=ownCar;
- get('minimum-scope').textContent=scope==='full'?'Confronta i viaggi completi da Roma a Roma, con 11 giorni insieme.':scope==='upington'?'Confronta le varianti da Keetmanshoop a Città del Capo.':'Confronta le varianti del circuito namibiano degli amici.';
+ get('minimum-scope').textContent=scope==='full'?'Confronta i viaggi completi da Roma a Roma, con 11 giorni insieme.':scope==='lubango'?'Confronta le stime per arrivare al Capo a '+current.choices[4].toUpperCase()+', mantenendo i tre giorni a Lubango.':scope==='upington'?'Confronta le varianti da Keetmanshoop a Città del Capo.':'Confronta le varianti del circuito namibiano degli amici.';
  let candidates=branches.filter(b=>tripScope(b.id)===scope);
  let firstChoice=-1;
  const totals=new Map();
@@ -378,12 +392,12 @@ function renderComposer(current) {
    }else if(d.visits.length){
      activity=d.visits.map(v=>checks(d.token+'.'+v.id,v.label,v.on)).join('');
    }else{
-     activity='<span>'+esc(base.legs.length?'Trasferimento':base.title)+'</span>';
+     activity='<span>'+esc(base.agenda || (base.legs.length?'Trasferimento':base.title))+'</span>';
    }
    const km=d.legs.reduce((n,l)=>n+(l.km||0),0);
    const metric=[km?fmt.format(km)+' km in auto':'',...d.legs.filter(l=>l.type==='flight').map(l=>l.time+' in volo')].filter(Boolean).join(' · ');
    const stay=d.canStay?checks(d.token+'.stay','Una notte in più qui',d.staying):'';
-   return '<li class="compose-day"'+(firstChoice===i?' id="prima-scelta"':'')+'><div class="compose-date"><b>Giorno '+(i+1)+'</b><small>'+d.people+' persone'+(d.groupDay===11?' · ultimo giorno insieme':d.splitFrom?' · la coppia riparte':'')+'</small>'+stay+'</div>'+compare+'<div class="compose-columns"><div><span class="column-caption">Tragitto</span>'+transport+(metric?'<small>'+esc(metric)+'</small>':'')+'</div><div><span class="column-caption">Attività</span>'+activity+'</div></div></li>';
+   return '<li class="compose-day"'+(firstChoice===i?' id="prima-scelta"':'')+'><div class="compose-date"><b>Giorno '+(i+1)+'</b><small>'+d.people+' persone'+(d.groupDay===(route==='lubango'?days.findIndex(day=>day.splitFrom):11)?' · ultimo giorno insieme':d.splitFrom?' · la coppia riparte':'')+'</small>'+stay+'</div>'+compare+'<div class="compose-columns"><div><span class="column-caption">Tragitto</span>'+transport+(metric?'<small>'+esc(metric)+'</small>':'')+'</div><div><span class="column-caption">Attività</span>'+activity+'</div></div></li>';
  });
  get('compose-days').innerHTML=markup.join('');
  get('jump-choice').hidden=firstChoice<2;
@@ -409,9 +423,22 @@ get('compose-days').onclick=e=>{
  route=branch.id;selected=[...branch.choices];saveState();render();
  get('compose-days').querySelector('[data-at="'+index+'"][aria-pressed="true"]')?.focus({preventScroll:true});
 };
+get('lubango-selects').onchange=e=>{
+ const index=Number(e.target.dataset.lubango),value=e.target.value;
+ const prior=selected;
+ // Keep the other stops where possible. An earlier arrival can require the air connection.
+ const weights=[32,16,8,4,2];
+ const matching=branches.filter(b=>b.id==='lubango' && b.choices[index]===value);
+ const score=b=>b.choices.reduce((sum,k,i)=>sum+(k===prior[i]?weights[i]:0),0);
+ const best=matching.reduce((a,b)=>score(b)>score(a)?b:a);
+ selected=[...best.choices];saveState();render();
+ const changes=lubangoFields.flatMap((field,i)=>i!==index && prior[i]!==selected[i] && !(selected[0]==='air3' && (i===1||i===2))?[field.label+' · '+field.values[selected[i]]]:[]);
+ get('minimum-result').textContent=changes.length?'Per rispettare il calendario cambia anche questa parte del viaggio. '+changes.join('. '):'';
+ get('lubango-selects').querySelector('[data-lubango="'+index+'"]').focus({preventScroll:true});
+};
 get('own-car').onchange=e=>{ownCar=e.target.checked;get('minimum-result').textContent='';saveState();};
 get('minimize').onclick=()=>{
- const best=leastExpensive(tripScope(route),ownCar);
+ const best=leastExpensive(tripScope(route),ownCar,route==='lubango'?selected[4]:null);
  route=best.branch.id;selected=[...best.branch.choices];edits={};minimal=true;
  saveState();render();
  get('minimum-result').textContent='Combinazione più economica tra quelle disponibili · '+euro.format(best.total)+' stimati a persona. Puoi modificare qualsiasi scelta qui sotto.';

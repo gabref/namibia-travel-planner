@@ -2,6 +2,7 @@ const places = {
   table: ["Funivia di Table Mountain",18.4039,-33.9483],
   robben: ["Robben Island",18.368,-33.807],
   rome: ["Roma", 12.25, 41.8],
+  caboLedo: ["Praia de Cabo Ledo",13.22,-9.68],
   luanda: ["Luanda", 13.23, -8.84],
   windhoek: ["Windhoek", 17.08, -22.56],
   wdh: ["Windhoek · Aeroporto Hosea Kutako (WDH)", 17.4709, -22.4799],
@@ -53,6 +54,7 @@ const places = {
   tsumeb: ["Tsumeb", 17.718, -19.248]
 };
 const sources = {
+  aoRoutes:['Distanze sulla costa angolana','https://tuende.app/rotas/'],
   keetB1:['B1 tra Windhoek e Keetmanshoop','https://www.namibiareise.de/en/stages/windhoek-keetmanshoop/'],
   keetMariental:['Keetmanshoop–Mariental','https://www.rome2rio.com/s/Keetmanshoop/Mariental'],
   maltahoheRoad:['C19 da Mariental','https://www.namibweb.com/solitaire-namibia.htm'],
@@ -82,6 +84,7 @@ const sources = {
   roads:['Tappe stradali in Namibia','https://www.namibiareise.de/en/stages/']
 };
 const presets = {
+  lubango:{name:'Tre giorni a Lubango e il Capo entro G12',summary:'Da Luanda in 4×4 o in aereo, poi al Capo a G10, G11 o G12',icon:'route',options:[],defaults:['road2','beach','two','nam','g12']},
   safari:{name:'Etosha e la costa di Walvis Bay', summary:'Volo da Luanda a Windhoek, poi safari e costa in auto',icon:'sun',options:['leopard','granite','sandwich','roadSouth'],defaults:['leopard','sandwich']},
   desert:{name:'Le dune di Sossusvlei e Walvis Bay',summary:'Da Windhoek alla costa in auto via Sesriem e Deadvlei',icon:'mountain',options:['granite','sandwich','roadSouth'],defaults:['sandwich']},
   angola:{name:'Da Lubango a Etosha via terra',summary:'Volo da Luanda a Lubango, poi in auto oltre il confine',icon:'route',options:['leopard','coast','roadSouth'],defaults:[]},
@@ -168,6 +171,7 @@ function keetFlightDays(exit){
   return [...approach,day('Volo da '+keetAirports[exit]+' a Città del Capo','Trasferimento dal centro al terminal e volo diretto. Confermate orario, bagagli e tariffa per tre persone.','Città del Capo',[{...transfer,transfer:true},fly(airport,'cape','circa 2 h 05')],['cape'])];
 }
 function itinerary(id, choices) {
+  if(id==='lubango')return assignTravellers(id,lubangoDays(choices));
   let days=buildItinerary(id,choices);
   const exit=keetExit(choices);
   if(exit){
@@ -180,6 +184,10 @@ function itinerary(id, choices) {
   return assignTravellers(id, days);
 }
 function assignTravellers(id, days) {
+  if(id==='lubango'){
+    const split=days.findIndex(d=>d.legs.some(l=>l.type==='flight' && l.b==='cape'));
+    return days.map((d,i)=>({...d,people:i<split?5:3,groupDay:i<split?i+1:null,splitFrom:i===split?days[i-1].night:null}));
+  }
   // The PDF is a stand-alone reference circuit; Upington is a later extension.
   if (id === 'friends' || id === 'upington') {
     const drop=Math.max(0,days.findIndex(d=>d.endCar));

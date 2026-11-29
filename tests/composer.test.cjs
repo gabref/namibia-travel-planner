@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const context = vm.createContext({assert});
-for (const name of ['travel.js','budget.js','composer.js']) {
+for (const name of ['travel.js','lubango.js','budget.js','composer.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname,'..',name),'utf8'),context);
 }
 function check(name, code) {
@@ -78,3 +78,37 @@ check('Dopo Keetmanshoop si raggiunge il terminal scelto e si vola in tre', `
       assert.equal(budget.items.some(i=>i.label.includes('Riconsegna a Walvis Bay')),airport==='wvb');
     }
   }`);
+check('Calendario Luanda–Lubango, tre giorni interi e arrivo vincolato al Capo', `
+  for(const b of branches.filter(b=>b.id==='lubango')){
+    const ds=composeDays(b);
+    const [start,coast,stop,exit,target]=b.choices;
+    const arrival=Number(target.slice(1));
+    assert(ds[0].legs.some(l=>l.a==='rome' && l.b==='luanda'));
+    const service=ds.filter(d=>d.lubangoService);
+    assert.equal(service.length,3);
+    assert(service.every(d=>d.night==='Lubango' && !d.legs.length));
+    const from=ds.indexOf(service[0]);
+    assert.equal(ds[from+2],service[2]);
+    assert.equal(ds[from-1].night,'Lubango');
+    assert.equal(ds.findIndex(d=>d.legs.some(l=>l.b==='cape'))+1,arrival);
+    assert.equal(ds.filter(d=>d.people===5).length,arrival-1);
+    assert(!ds.slice(0,arrival-1).some(d=>d.canStay));
+    assert(ds[0].night==='Luanda' && ds[arrival-1].people===3);
+    const rental=ds.filter(d=>d.angolaRental);
+    const costs=estimateBudget(b.id,b.choices,ds);
+    assert.equal(costs.items.some(i=>i.label.includes('Riconsegna a Lubango')),start!=='air3');
+    assert.equal(costs.items.some(i=>i.label.includes('Visto Namibia')),exit==='nam');
+    if(start==='air3'){
+      assert.equal(ds[2].legs[0].b,'lubango');
+      assert.equal(rental.length,0);
+    }else{
+      assert.equal(ds.indexOf(rental[0])+1,start==='road2'?2:3);
+      assert.equal(rental.at(-1).night,'Lubango');
+      assert.equal(rental.filter(d=>d.night==='Benguela').length,stop==='two'?2:1);
+      assert.equal(rental.some(d=>d.night==='Cabo Ledo'),coast==='beach');
+    }
+    const altered=composeDays(b,{[ds[0].token+'.stay']:'1'},true);
+    assert.equal(altered.findIndex(d=>d.legs.some(l=>l.b==='cape'))+1,arrival);
+  }
+  for(const target of ['g10','g11','g12'])assert(leastExpensive('lubango',false,target).branch.choices.includes(target));
+`);

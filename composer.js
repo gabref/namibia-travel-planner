@@ -3,13 +3,20 @@
 // A branch always has a complete continuation. Separate scopes keep a short
 // extension or the PDF reference out of the full-trip price comparison.
 function tripScope(id) {
-  return ['friends','upington'].includes(id) ? id : 'full';
+  return ['friends','upington','lubango'].includes(id) ? id : 'full';
 }
 function dayKey(d) {
   return [d.title, d.night, ...d.legs.map(l=>[l.type,l.a,...l.via,l.b].join('/'))].join('|');
 }
 const branches = [];
 for (const [id, preset] of Object.entries(presets)) {
+  if(id==='lubango'){
+    for(const choices of lubangoVariants()){
+      const base=itinerary(id,choices);
+      branches.push({id,choices,base,keys:base.map(dayKey)});
+    }
+    continue;
+  }
   for (let mask=0; mask < 2 ** preset.options.length; mask++) {
     const choices=preset.options.filter((_,i)=>mask & (1 << i));
     const base=itinerary(id,choices);
@@ -154,7 +161,7 @@ function composeDays(branch, edits={}, minimal=false) {
   });
   const withStays=[];
   planned.forEach((d,index)=>{
-    const canStay=index<branch.base.length-1 && d.night!=='In viaggio' &&
+    const canStay=(branch.id!=='lubango' || index>=Number(branch.choices[4].slice(1))-1) && index<branch.base.length-1 && d.night!=='In viaggio' &&
       (branch.id!=='airport' || d.groupDay===11 || d.people===3);
     const stayKey=d.token+'.stay';
     withStays.push({...d,baseIndex:index,canStay,staying:canStay && edits[stayKey]==='1'});
@@ -179,9 +186,10 @@ function composeDays(branch, edits={}, minimal=false) {
   });
   return assignTravellers(branch.id,withStays);
 }
-function leastExpensive(scope, ownCar) {
+function leastExpensive(scope, ownCar, arrivalTarget) {
   let best=null;
   for (const b of branches) {
+    if (arrivalTarget && scope==='lubango' && !b.choices.includes(arrivalTarget)) continue;
     if (tripScope(b.id)!==scope || (!ownCar && b.id==='airport')) continue;
     // Optional paid visits and detours have non-negative costs. Omitting them
     // gives the minimum for this branch, including shared fuel and park entry.
