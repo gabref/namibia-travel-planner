@@ -185,3 +185,16 @@ html { scroll-padding-top: 7rem; }
 
 .move-transfer { display: grid; gap: .25rem; margin-top: .55rem; color: var(--ink); }
 .move-result:not(:empty), .move-limit { display: block; margin-top: .4rem; font-size: .86rem; }
+
+.early-flight {
+  align-self: start;
+  min-height: 44px;
+  margin-top: .4rem;
+  padding: .3rem .8rem;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}

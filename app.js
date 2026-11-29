@@ -411,7 +411,9 @@ function renderComposer(current) {
        const options=Array.from(choices).sort(([a],[b])=>a-b).map(([date,choice])=>{
          return '<option value="'+date+'" '+(date===i+1?'selected':'')+'>G'+date+(choice.detail?' · '+esc(choice.detail):'')+'</option>';
        });
-       move='<label class="move-transfer">Sposta al giorno<select data-move="'+i+'" aria-label="Sposta '+esc(label)+' al giorno">'+options.join('')+'</select></label><span class="move-result" role="status"></span>';
+       const earlyFlight=i>2 && choices.has(3) && d.legs.some(l=>l.type==='flight' && l.a==='luanda' && l.b==='lubango');
+       const shortcut=earlyFlight?'<button type="button" class="early-flight" data-early-flight="'+i+'">Anticipa a G3</button>':'';
+       move='<label class="move-transfer">Sposta al giorno<select data-move="'+i+'" aria-label="Sposta '+esc(label)+' al giorno">'+options.join('')+'</select></label>'+shortcut+'<span class="move-result" role="status"></span>';
      }else if(!d.extra){
        move='<small class="move-limit">G'+(i+1)+' è l’unico giorno compatibile con queste tappe.</small>';
      }
@@ -434,10 +436,7 @@ function updateComposition(control) {
  saveState(); render();
  get('compose-days').querySelector('['+focusAttribute+'="'+CSS.escape(focusKey)+'"]')?.focus({preventScroll:true});
 }
-get('compose-days').onchange=e=>{
- const control=e.target;
- if(!control.hasAttribute('data-move')){updateComposition(control);return;}
- const from=Number(control.dataset.move),to=Number(control.value);
+function moveTransfer(from,to){
  const choice=transferDateChoices(activeBranch(route,selected),days,from).get(to);
  if(!choice || to===from+1)return;
  const label=travelLabel(days[from]);
@@ -451,8 +450,15 @@ get('compose-days').onchange=e=>{
  status.textContent=message;
  row.querySelector('[data-move]')?.focus({preventScroll:true});
  row.scrollIntoView({block:'nearest'});
+}
+get('compose-days').onchange=e=>{
+ const control=e.target;
+ if(control.hasAttribute('data-move'))moveTransfer(Number(control.dataset.move),Number(control.value));
+ else updateComposition(control);
 };
 get('compose-days').onclick=e=>{
+ const early=e.target.closest('[data-early-flight]');
+ if(early){moveTransfer(Number(early.dataset.earlyFlight),3);return;}
  const button=e.target.closest('[data-travel]');
  if(!button)return;
  const branch=branches[Number(button.dataset.travel)], index=button.dataset.at;
