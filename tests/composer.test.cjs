@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const context = vm.createContext({assert});
-for (const name of ['travel.js','lubango.js','budget.js','composer.js','possibilities.js']) {
+for (const name of ['travel.js','lubango.js','budget.js','composer.js','possibilities.js','map-zoom.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname,'..',name),'utf8'),context);
 }
 function check(name, code) {
@@ -237,4 +237,19 @@ check('Le opzioni del PDF seguono gli accessi stradali e condividono l’ingress
   const budget=estimateBudget(b.id,b.choices,plan);
   assert.equal(possibilityBudget(budget,plan,updated,b.id,b.choices).total,budget.total);
   assert.equal(Object.values(optionalPlaces).filter(o=>o.pdfDay && o.camp).length,10);
+`);
+
+check('I punti coincidenti o vicini al limite di zoom restano separati e toccabili sul bordo', `
+  const cluster={x:3,y:4,ids:['a','b'],radius:16};
+  const neighbor={x:24,y:24,ids:['c'],radius:10};
+  for(const offset of [0,15]){
+    const xy=id=>id==='a'?[2,4]:[2+offset,4];
+    const pins=separateCloseStops([cluster,neighbor],xy,320,285,256/250.52);
+    assert.equal(pins.length,3);
+    for(const pin of pins.filter(m=>m!==neighbor)){
+      assert(pin.x>=22 && pin.x<=298 && pin.y>=22 && pin.y<=263);
+      assert.deepEqual([pin.anchorX,pin.anchorY],xy(pin.ids[0]));
+      for(const other of pins.filter(m=>m!==pin))assert(Math.hypot(pin.x-other.x,pin.y-other.y)>=44);
+    }
+  }
 `);

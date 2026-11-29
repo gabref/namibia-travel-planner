@@ -29,7 +29,7 @@ function setupMapZoom(svg, repaint) {
     zoomOut.disabled = fit.disabled = level <= 1;
     svg.classList.toggle('zoomed', level > 1);
     document.getElementById('zoom-level').textContent = Math.round(level * 100) + '%';
-    return {level, offsetX, offsetY};
+    return {level, offsetX, offsetY, remainingZoom:maxLevel / level};
   }
 
   const center = {x:.5, y:.5};
@@ -95,4 +95,35 @@ function setupMapZoom(svg, repaint) {
     viewport,
     zoomTo(at, factor) { update(level * factor, at, center); }
   };
+}
+
+// When even maximum zoom cannot separate a group, keep the road in its
+// geographical position and give each stop its own touch target nearby.
+function separateCloseStops(markers,xy,width,height,remainingZoom){
+ const crowded=markers.filter(({ids,x,y})=>{
+   if(ids.length<2 || x<0 || x>width || y<0 || y>height)return false;
+   const coords=ids.map(xy);
+   const span=axis=>Math.max(...coords.map(p=>p[axis]))-Math.min(...coords.map(p=>p[axis]));
+   return remainingZoom<=1 || Math.hypot(span(0),span(1))*remainingZoom<44;
+ });
+ if(!crowded.length)return markers;
+ const placed=markers.filter(m=>!crowded.includes(m));
+ const slots=[];
+ for(let y=24;y<=height-24;y+=48){
+   for(let x=24;x<=width-24;x+=48)slots.push({x,y});
+ }
+ for(const group of crowded){
+   const available=slots.filter(s=>placed.every(m=>Math.hypot(s.x-m.x,s.y-m.y)>=Math.max(44,24+m.radius)));
+   if(available.length<group.ids.length){placed.push(group);continue;}
+   group.ids.forEach((id,i)=>{
+     const [anchorX,anchorY]=xy(id);
+     const angle=i*2*Math.PI/group.ids.length;
+     const idealX=group.x+27*Math.cos(angle),idealY=group.y+27*Math.sin(angle);
+     const distance=s=>Math.hypot(s.x-idealX,s.y-idealY);
+     const slot=available.reduce((a,b)=>distance(a)<distance(b)?a:b);
+     available.splice(available.indexOf(slot),1);
+     placed.push({...slot,ids:[id],radius:22,anchorX,anchorY});
+   });
+ }
+ return placed;
 }

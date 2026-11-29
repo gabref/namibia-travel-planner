@@ -213,7 +213,7 @@ function stopMarkers(nodes, xy) {
      const a=markers[i];
      for(let j=i+1;j<markers.length;j++){
        const b=markers[j], distance=Math.hypot(a.x-b.x,a.y-b.y);
-       if(distance<a.radius+b.radius+4 && distance<nearest){
+       if(distance<Math.max(44,a.radius+b.radius+4) && distance<nearest){
          pair=[i,j]; nearest=distance;
        }
      }
@@ -268,7 +268,10 @@ function drawMap(zoomOnly=false){
  const itineraryStops=[...new Set(days.flatMap(d=>[...d.legs.flatMap(l=>[l.a,...l.via,l.b]),...d.points]))];
  const stopNumber=id=>itineraryStops.indexOf(id)+1;
  const possibleButtons=id=>possible.filter(p=>p.point===id).map(p=>'<button class="map-option" type="button" data-option="'+p.id+'">'+esc(p.label)+'</button>').join(' ');
- const markers=stopMarkers(nodes,xy);
+ const markers=separateCloseStops(stopMarkers(nodes,xy),xy,W,H,camera.remainingZoom);
+ for(const m of markers.filter(m=>m.anchorX!==undefined)){
+   parts.push('<line x1="'+m.anchorX+'" y1="'+m.anchorY+'" x2="'+m.x+'" y2="'+m.y+'" stroke="#384e55" stroke-width="1.5" pointer-events="none"/>');
+ }
  // Reserve the full marker footprint before choosing a place for any text.
  const labels=markers.map(({x,y,radius:r})=>[x-r-2,y-r-2,x+r+2,y+r+2]);
  for(const marker of markers){
@@ -285,6 +288,7 @@ function drawMap(zoomOnly=false){
    const id=ids[0], number=stopNumber(id);
    const name=id==='aus'&&selected.includes('split')?'Aus · notte':places[id][0], len=name.length*6.7+4;
    const spots=[[13,-8],[13,16],[-len-13,-7],[-len-13,18],[9,-20],[9,32]];
+   if(marker.anchorX!==undefined)spots.unshift([-len/2,-28],[-len/2,34],[25,4],[-len-25,4]);
    const loc=spots.find(([dx,dy])=>{
      const l=x+dx,t=y+dy-11;
      return l>=1 && l+len<W-2 && t>=1 && t+13<H && labels.every(r=>l+len<r[0]||l>r[2]||t+13<r[1]||t>r[3]);
@@ -294,11 +298,12 @@ function drawMap(zoomOnly=false){
      labels.push([x+dx,y+dy-11,x+dx+len,y+dy+2]);
      parts.push('<text class="map-label" x="'+(x+dx)+'" y="'+(y+dy)+'">'+esc(name)+'</text>');
    }
+   const touchTarget='<rect x="'+(x-22)+'" y="'+(y-22)+'" width="44" height="44" fill="transparent"/>';
    if(!routeNodes.has(id)){
-     parts.push('<g class="map-point optional-pin" tabindex="0" role="button" data-point="'+id+'" aria-label="Possibilità · '+esc(name)+'"><title>'+esc(name)+'</title><circle cx="'+x+'" cy="'+y+'" r="10"/><text x="'+x+'" y="'+(y+4)+'" text-anchor="middle">+</text></g>');
+     parts.push('<g class="map-point optional-pin" tabindex="0" role="button" data-point="'+id+'" aria-label="Possibilità · '+esc(name)+'"><title>'+esc(name)+'</title>'+touchTarget+'<circle cx="'+x+'" cy="'+y+'" r="10"/><text x="'+x+'" y="'+(y+4)+'" text-anchor="middle">+</text></g>');
      continue;
    }
-   parts.push('<g class="map-point" tabindex="0" role="button" data-point="'+id+'" aria-label="Tappa '+number+' '+esc(name)+'"><title>'+esc(name)+'</title><circle cx="'+x+'" cy="'+y+'" r="9" fill="#974627" stroke="#fff8e8" stroke-width="2"/><text x="'+x+'" y="'+(y+3.5)+'" text-anchor="middle">'+number+'</text></g>');
+   parts.push('<g class="map-point" tabindex="0" role="button" data-point="'+id+'" aria-label="Tappa '+number+' '+esc(name)+'"><title>'+esc(name)+'</title>'+touchTarget+'<circle cx="'+x+'" cy="'+y+'" r="9" fill="#974627" stroke="#fff8e8" stroke-width="2"/><text x="'+x+'" y="'+(y+3.5)+'" text-anchor="middle">'+number+'</text></g>');
  }
  // Put distances on the diagram where labels can clear both towns and other distances.
  const labelledRoads=new Set();
