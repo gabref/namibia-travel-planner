@@ -34,6 +34,13 @@ const places = {
   sandwich: ["Sandwich Harbour", 14.482, -23.369],
   canyon: ["Belvedere del Fish River Canyon", 17.61099, -27.59616],
   giants: ["Giant’s Playground", 18.27249, -26.46625],
+  sumbe: ["Sumbe", 13.844, -11.206],
+  benguela: ["Benguela", 13.405, -12.579],
+  keet: ["Keetmanshoop", 18.132, -26.576],
+  noord: ["Noordoewer", 17.626, -28.684],
+  springbok: ["Springbok", 17.884, -29.664],
+  clan: ["Clanwilliam", 18.893, -32.182],
+  fransch: ["Franschhoek", 19.12, -33.91],
   tsumeb: ["Tsumeb", 17.718, -19.248]
 };
 const sources = {
@@ -63,9 +70,11 @@ const presets = {
   safari:{name:'Safari e oceano', summary:'Etosha, felini e dune sull’Atlantico',icon:'sun',options:['leopard','granite','sandwich'],defaults:['leopard','sandwich']},
   desert:{name:'Deserto e oceano',summary:'Sossusvlei, Deadvlei e costa',icon:'mountain',options:['granite','sandwich'],defaults:['sandwich']},
   angola:{name:'Dal sud dell’Angola',summary:'Lubango, frontiera ed Etosha',icon:'route',options:['leopard','coast'],defaults:[]},
+  overland:{name:'Da Luanda al Capo in auto',summary:'Etosha via Okaukuejo e Halali · solo due voli internazionali',icon:'route',options:['extraSafari','winelands'],defaults:['winelands']},
   friends:{name:'Namibia degli amici',summary:'Il circuito di 10 giorni del PDF',icon:'book',options:['split','sandwich'],defaults:[]}
 };
 const options = {
+  extraSafari:'Una giornata di safari in più a Okaukuejo', winelands:'Escursione in auto a Franschhoek',
   leopard:'Tracking del leopardo a Okonjima', granite:'Una notte a Spitzkoppe',
   sandwich:'Escursione a Sandwich Harbour', split:'Spezzare Hobas–Sesriem ad Aus',coast:'Aggiungere la costa e uscire da Walvis Bay'
 };
@@ -88,6 +97,36 @@ function day(title,body,night,legs=[],sites=[]) {return {title,body,night,legs,s
 const directCoast=()=>road('okonjima','swakop',405,315,undefined,['omaruru']);
 const bay=()=>road('swakop','walvis',34,35);
 const excursion=()=>day('Dune e oceano','Tour guidato di mezza giornata tra saline, dune e laguna. La laguna è circa 55 km a sud di Walvis Bay. Distanza e guida effettive variano con la marea. Prevedere circa 4 ore per il tour, soste comprese.','Walvis Bay',sandwichLegs(),['sandwich']);
+function capeStay(overland, vineyards){
+  return [
+    day('Table Mountain e la città','Funivia alla prima finestra di bel tempo, poi Bo-Kaap e Waterfront.','Città del Capo',[],['cape']),
+    day('La Penisola del Capo','Da Città del Capo via Chapman’s Peak Drive fino al parcheggio di Cape Point. Ritorno via Boulders Beach. Controllare l’apertura della strada panoramica.','Città del Capo',[road('cape','capepoint',68,105,undefined,['chapmans']),road('capepoint','boulders',24,35),road('boulders','cape',41,60)],['cape']),
+    overland ? (vineyards
+      ? day('I vigneti di Franschhoek','Andata e ritorno in auto dalla città.','Città del Capo',[road('cape','fransch',76,80),road('fransch','cape',76,80)],['cape'])
+      : day('Giornata a Città del Capo','Giornata libera prima del volo di rientro.','Città del Capo',[],['cape']))
+    : day('Robben Island o i vigneti','Scegliere fra il traghetto per Robben Island e una giornata a Franschhoek.','Città del Capo',[],['cape']),
+    day('Partenza per Roma','Volo intercontinentale con scalo.','In viaggio',[fly('cape','rome','con scalo')]),day('Arrivo a Roma','Fine del viaggio.','Rientro')
+  ];
+}
+
+function overlandDays(extraSafari){
+  return [
+    day('Da Luanda a Sumbe','Inizio del trasferimento in auto sulla costa angolana. Organizzare in anticipo veicolo e autista per i quattro giorni fino alla frontiera.','Sumbe',[road('luanda','sumbe',326,335)]),
+    day('La costa fino a Benguela','Tappa costiera con pernottamento a Benguela.','Benguela',[road('sumbe','benguela',208,225)]),
+    day('Da Benguela a Lubango','Risalita verso l’altopiano di Huíla.','Lubango',[road('benguela','lubango',357,380)]),
+    day('Frontiera di Santa Clara e Oshikango','Concordare il cambio di mezzo al confine, il trasferimento a Ondangwa e la consegna del 4×4 namibiano. Aggiungere le formalità al tempo di guida.','Ondangwa',[road('lubango','ondangwa',494,465,undefined,['oshikango'])]),
+    day('Verso Outjo','Avvicinamento all’ingresso meridionale di Etosha.','Outjo',[road('ondangwa','outjo',437,365)]),
+    day('Etosha · Andersson Gate e Okaukuejo','Entrata da sud come nel circuito degli amici. Safari sulle piste aperte e notte al campo.','Okaukuejo Camp',[road('outjo','etosha',114,105)],['etosha']),
+    ...(extraSafari?[day('Una seconda alba a Okaukuejo','Safari in auto con rientro allo stesso campo. Le deviazioni alle pozze dipendono dalle piste aperte.','Okaukuejo Camp',[],['etosha'])]:[]),
+    day('Etosha · da Okaukuejo a Halali','Seguite le pozze verso est e pernottate a Halali, come nel percorso degli amici.','Halali Campsite',[road('etosha','halali',70,105,'camps')],['etosha']),
+    day('Uscita da Etosha via Namutoni','Ultima mattina nel parco. Uscita verso est e sosta a Tsumeb.','Tsumeb',[road('halali','namutoni',71,115),road('namutoni','tsumeb',114,110)],['etosha']),
+    day('Da Tsumeb a Windhoek','Discesa lungo la B1 verso la capitale.','Windhoek',[road('tsumeb','windhoek',429,310)],['windhoek']),
+    day('Verso il sud della Namibia','Proseguimento sulla B1 fino a Keetmanshoop.','Keetmanshoop',[road('windhoek','keet',496,365)]),
+    day('Il fiume Orange e la frontiera sudafricana','Attraversamento a Noordoewer e Vioolsdrift. Confermare autorizzazione transfrontaliera, assicurazione e riconsegna a Città del Capo con il noleggiatore.','Springbok',[road('keet','springbok',429,335,undefined,['noord'])]),
+    day('Da Springbok a Clanwilliam','Si segue la N7 attraverso il Namaqualand.','Clanwilliam',[road('springbok','clan',338,250)]),
+    day('Arrivo a Città del Capo','Ultima tappa sulla N7. Il mezzo resta disponibile per le giornate al Capo.','Città del Capo',[road('clan','cape',230,185)],['cape'])
+  ];
+}
 function itinerary(id,choices) {
   const has=k=>choices.includes(k), days=[];
   if(id==='friends'){
@@ -110,6 +149,7 @@ function itinerary(id,choices) {
   days.push(day('Da Roma a Luanda','Volo con scalo e trasferimento dall’aeroporto NBJ. Le durate dei voli dipendono dalle coincidenze.','In viaggio',[fly('rome','luanda','con scalo')]),
     day('Arrivo in Angola','Sistemazione e organizzazione con la congregazione ospitante. Luanda è la base ipotizzata.','Luanda',[],['luanda']));
   for(let i=0;i<5;i++)days.push(day(i===2?'Servizio e visita alla Betel':'Giornata con la congregazione',i===2?'Visita alla filiale di Talatona su prenotazione. Concordare la mezza giornata con chi vi ospita.':'Giornata riservata alla predicazione. Sede e programma da confermare con i referenti locali.','Luanda',[],i===2?['luanda']:[]));
+  if(id==='overland')return days.concat(overlandDays(has('extraSafari')),capeStay(true,has('winelands')));
   if(id==='angola'){
     days.push(day('Volo verso Lubango','Trasferimento nella regione di Huíla e sistemazione.','Lubango',[fly('luanda','lubango','circa 1 h 45')],[]),
       day('Tundavala e Serra da Leba','Due belvedere su uscite diverse da Lubango. Prevedere un mezzo locale e il ritorno con luce.','Lubango',[road('lubango','tundavala',20,40),road('tundavala','lubango',20,40),road('lubango','leba',39,55),road('leba','lubango',39,55)],['leba','tundavala']),
@@ -139,9 +179,6 @@ function itinerary(id,choices) {
   const coastal=id!=='angola'||has('coast');
   if(coastal)days.push((has('sandwich')||id==='angola')?excursion():day('La laguna e le saline','Una giornata sulla costa tra uccelli acquatici, passeggiate e saline.','Walvis Bay',[],['walvis']));
   days.push(day('Volo a Città del Capo','Riconsegna del mezzo e volo regionale.','Città del Capo',[fly(coastal?'walvis':'windhoek','cape',coastal?'2 h 05':'circa 2 h')],['cape']),
-    day('Table Mountain e la città','Funivia alla prima finestra di bel tempo, poi Bo-Kaap e Waterfront.','Città del Capo',[],['cape']),
-    day('La Penisola del Capo','Da Città del Capo via Chapman’s Peak Drive fino al parcheggio di Cape Point. Ritorno via Boulders Beach. Controllare l’apertura della strada panoramica.','Città del Capo',[road('cape','capepoint',68,105,undefined,['chapmans']),road('capepoint','boulders',24,35),road('boulders','cape',41,60)],['cape']),
-    day('Robben Island o i vigneti','Scegliere fra il traghetto per Robben Island e una giornata a Franschhoek.','Città del Capo',[],['cape']),
-    day('Partenza per Roma','Volo intercontinentale con scalo.','In viaggio',[fly('cape','rome','con scalo')]),day('Arrivo a Roma','Fine del viaggio.','Rientro'));
+    ...capeStay(false,false));
   return days;
 }

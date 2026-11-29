@@ -23,20 +23,27 @@ function estimateBudget(route, selected, days) {
     add('Volo · ' + label, price);
   }
   const landOnly = route === 'friends';
+  const overland = route === 'overland';
   const firstRentalDay = landOnly ? 0 : days.findIndex(d =>
     d.night === 'Ondangwa' || d.legs.some(l => l.type === 'flight' && l.b === 'windhoek'));
   const capeFlightDay = days.findIndex(d => d.legs.some(l => l.type === 'flight' && l.b === 'cape'));
   const northernReturn = route === 'angola' && !selected.includes('coast');
-  const returnDay = landOnly ? days.length - 1 : capeFlightDay - Number(northernReturn);
+  const departureDay = days.findIndex(d => d.legs.some(l => l.a === 'cape' && l.b === 'rome'));
+  const returnDay = overland ? departureDay : landOnly ? days.length - 1 : capeFlightDay - Number(northernReturn);
   const rentalDays = days.slice(firstRentalDay, returnDay + 1);
   const billableDays = Math.max(6, rentalDays.length);
   add('4×4 condiviso · ' + billableDays + ' giorni', billableDays * 106.5 / travellers);
   if (flights.some(l => l.a === 'walvis')) add('Riconsegna a Walvis Bay · riferimento', localToEuro(5000) / travellers);
-  if (route === 'angola') add('Consegna a Ondangwa · accantonamento', 500 / travellers);
+  if (overland) {
+    add('Auto con autista in Angola e raccordo al confine · ipotesi per 4 giorni', 4 * 240 / travellers);
+    add('Riconsegna a Città del Capo · riferimento', localToEuro(13500) / travellers);
+    add('Autorizzazione transfrontaliera e oneri · accantonamento per gruppo ripartito', 150 / travellers);
+  }
+  if (route === 'angola' || overland) add('Consegna a Ondangwa · accantonamento', 500 / travellers);
   const km = rentalDays.flatMap(d => d.legs).filter(l =>
     l.type === 'road' && !l.guided && l.a !== 'lubango' && l.b !== 'ondangwa'
   ).reduce((sum, l) => sum + l.km, 0);
-  add('Carburante Namibia · ipotesi', km * 1.15 * 0.12 * 1.4 / travellers);
+  add(overland?'Carburante Namibia e Sudafrica · ipotesi':'Carburante Namibia · ipotesi', km * 1.15 * 0.12 * 1.4 / travellers);
 
   let lodging = 0;
   let paidNights = 0;
@@ -47,7 +54,7 @@ function estimateBudget(route, selected, days) {
     else if (night === 'Okonjima') lodging += localToEuro(880 + 385);
     else if (night.includes('Spitzkoppe')) lodging += localToEuro(320);
     else if (/Sesriem/.test(night)) lodging += localToEuro(670);
-    else if (['Luanda', 'Lubango', 'Città del Capo'].includes(night)) lodging += 45;
+    else if (['Luanda', 'Lubango', 'Città del Capo', 'Sumbe', 'Benguela', 'Springbok', 'Clanwilliam'].includes(night)) lodging += 45;
     else lodging += 30;
   }
   add('Pernottamenti · ' + paidNights + ' notti a terra', lodging);
@@ -69,8 +76,8 @@ function estimateBudget(route, selected, days) {
   if (!landOnly) {
     add('Trasferimenti urbani e aeroportuali · ipotesi', 100);
     add('Funivia, Boulders e Cape Point', localToEuro(475 + 282 + 592));
-    add('Trasporti sulla penisola del Capo · ipotesi', 90);
-    add('Terza giornata al Capo · riferimento Robben Island', localToEuro(600));
+    if (!overland) add('Trasporti sulla penisola del Capo · ipotesi', 90);
+    if (!overland) add('Terza giornata al Capo · riferimento Robben Island', localToEuro(600));
   }
   if (route === 'angola') add('Escursioni da Lubango e trasferimento di frontiera · ipotesi', 150);
   const total = items.reduce((sum, item) => sum + item.amount, 0);
@@ -80,16 +87,17 @@ function estimateBudget(route, selected, days) {
   return {total, items, note};
 }
 
-function budgetSourcesHtml() {
+function budgetSourcesHtml(route) {
   const flightList = Object.values(airFares).map(([price, title, method, url]) =>
     '<li>' + title + ' · ' + price.toLocaleString('it-IT') + ' €. ' + link(method,url) + '</li>').join('');
   return '<h3>Come leggere la stima</h3><p>Verifica del 29 novembre 2026 per febbraio–marzo 2027. Importi in euro per adulto. Ogni voce è arrotondata prima della somma. Biglietti, camere e mezzo per cinque persone richiedono conferma sulle stesse date.</p>' +
+    (route==='overland'?'<h3>Da Luanda al Capo in auto</h3><p>Per i quattro giorni di strada in Angola, compreso il raccordo per Ondangwa, ipotizziamo 240 € al giorno per gruppo con autista e carburante. Il 4×4 namibiano è conteggiato dal ritiro a Ondangwa alla partenza da Città del Capo. Usiamo il riferimento di 13.500 N$ per la riconsegna al Capo e accantoniamo 150 € per gruppo per gli oneri transfrontalieri. Richiedere un preventivo unico che confermi ritiro, copertura in Sudafrica e riconsegna. Le notti di transito in Angola e Sudafrica sono stimate a 45 € per adulto. '+link('Riconsegne Advanced Car Hire','https://www.advancedcarhire.com/one-way-fees/')+'.</p>':'') +
     '<h3>Voli di sola andata</h3><ul>' + flightList + '</ul><p>Le medie riflettono le vendite storiche degli intermediari. Per Lubango usiamo un prezzo osservato. Bagagli acquistati a parte, scelta del posto e differenze da biglietti multidestinazione sono esclusi.</p>' +
     '<h3>Fuoristrada e carburante</h3><p>Hilux attrezzato per 3–5 persone. Media semplice di due categorie Asco, Budget VTT e standard T. Fino al 14 marzo 2027 costano 93 e 120 € al giorno per veicolo, quindi usiamo 106,50 €. Dal 15 marzo il riferimento sale a 116 € (102 e 130 €). Il totale usa la prima fascia. Contiamo i giorni di calendario dal ritiro alla riconsegna inclusi, con almeno sei giorni per applicare il listino. Confermare orari, quinto letto e capacità bagagli. ' +
     link('Listino Asco 2027','https://www.ascocarhire.com/rates-2027.html') + '.</p>' +
     '<p>Per la costa usiamo come confronto i 5.000 N$ di Advanced Car Hire per veicolo. Per il ritiro a Ondangwa accantoniamo 500 € per gruppo, da quotare. Carburante ipotizzato a 1,40 €/l, consumo 12 l/100 km e margine del 15% sui chilometri di strada in Namibia per deviazioni e safari. I tour con autista si pagano a parte. Franchigia, coperture aggiuntive e cauzione sono escluse. ' +
     link('Riconsegne Advanced Car Hire','https://www.advancedcarhire.com/one-way-fees/') + '.</p>' +
-    '<h3>Notti, attività e spese locali</h3><p>Per adulto a notte: Okaukuejo 460 N$, Sesriem 670 N$, Spitzkoppe 320 N$ con accesso incluso e Okonjima 880 N$ più 385 N$ di contributo alla riserva. Per le altre notti ipotizziamo 45 € a testa in Angola o al Capo, 30 € in Namibia. Pasti e acqua 25 € per giornata a terra. Per i parchi namibiani di gruppo 1 stimiamo un ingresso per parco e giorno di visita previsto, inclusi Etosha e Waterberg nella giornata di trasferimento fra i due. Applichiamo 280 N$ per adulto internazionale più 60 N$ per il veicolo namibiano divisi fra cinque. Gli orari di ingresso e uscita possono modificare le giornate addebitate. Le spese di trasferimento sono ipotesi per persona. Le guide facoltative di Spitzkoppe e le degustazioni nei vigneti sono escluse. A Quivertree accantoniamo 250 N$ a persona da confermare sul posto. Per la terza giornata al Capo usiamo Robben Island come riferimento (600 R a testa). Assicurazione sanitaria, mance, acquisti personali e costi aggiuntivi per documenti restano da quotare. ' +
+    '<h3>Notti, attività e spese locali</h3><p>Per adulto a notte: Okaukuejo 460 N$, Sesriem 670 N$, Spitzkoppe 320 N$ con accesso incluso e Okonjima 880 N$ più 385 N$ di contributo alla riserva. Per le altre notti ipotizziamo 45 € a testa in Angola o al Capo, 30 € in Namibia. Pasti e acqua 25 € per giornata a terra. Per i parchi namibiani di gruppo 1 stimiamo un ingresso per parco e giorno di visita previsto, inclusi Etosha e Waterberg nella giornata di trasferimento fra i due. Applichiamo 280 N$ per adulto internazionale più 60 N$ per il veicolo namibiano divisi fra cinque. Gli orari di ingresso e uscita possono modificare le giornate addebitate. Le spese di trasferimento sono ipotesi per persona. Le guide facoltative di Spitzkoppe e le degustazioni nei vigneti sono escluse. A Quivertree accantoniamo 250 N$ a persona da confermare sul posto. Nei percorsi con l’opzione Robben Island usiamo 600 R a testa come riferimento per la terza giornata al Capo. Assicurazione sanitaria, mance, acquisti personali e costi aggiuntivi per documenti restano da quotare. ' +
     link('Quivertree','https://www.namibiareise.de/en/sights/quiver-tree-forest/') + ' · ' + link('Spitzkoppe','https://www.nwrnamibia.com/spitzkoppe-community-campsite-prices.htm') + ' · ' + link('Robben Island Museum','https://www.robben-island.org.za/tour-types/') + ' · ' + link('Tariffe dei parchi','https://www.nwr.com.na/wp-content/uploads/2026/10/Namibia-Park-Entrance-Fees-April-2026.pdf') + ' · ' + link('Okaukuejo','https://www.nwr.com.na/resorts/okaukuejo-resort/') + ' · ' + link('Sesriem e navetta','https://www.nwr.com.na/resorts/sesriem-campsite/') + '.</p>' +
     '<p>Visto Namibia 1.600 N$ per passaporto italiano. Tracking Okonjima 1.600 N$ in bassa stagione. Sandwich Harbour 3.095 N$ dal listino 2026, da riquotare per il 2027. Al Capo includiamo funivia A/R online (475 R), Boulders (282 R) e Cape Point (592 R). ' +
     link('Farnesina','https://www.viaggiaresicuri.it/schede_paese/pdf/NAM.pdf') + ' · ' +

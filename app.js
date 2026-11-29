@@ -32,13 +32,13 @@ const euro = new Intl.NumberFormat('it-IT', {style:'currency', currency:'EUR', u
 function readState(){
  const q=new URLSearchParams(location.search);route=Object.hasOwn(presets,q.get('p'))?q.get('p'):'safari';
  satellite=q.get('sat')==='1';
- whole=route!=='friends'&&q.get('area')==='all';
- regional=route!=='friends'&&(q.get('area')==='africa'||(!q.has('area')&&route==='angola'));
+ whole=route!=='friends'&&(!q.has('area')||q.get('area')==='all');
+ regional=route!=='friends'&&q.get('area')==='africa';
  selected=q.has('t')?presets[route].options.filter(k=>q.get('t').split(',').includes(k)):[...presets[route].defaults];
 }
 function saveState(){
  const u=new URL(location.href);u.searchParams.set('p',route);u.searchParams.set('t',selected.join(','));if(satellite)u.searchParams.set('sat','1');else u.searchParams.delete('sat');
- if(whole || regional || route==='angola')u.searchParams.set('area',whole?'all':regional?'africa':'namibia');else u.searchParams.delete('area');
+ if(route!=='friends')u.searchParams.set('area',whole?'all':regional?'africa':'namibia');else u.searchParams.delete('area');
  history.replaceState(null,'',u);
 }
 function mapsUrl(a,b,via=[]){
@@ -46,6 +46,10 @@ function mapsUrl(a,b,via=[]){
  const q=new URLSearchParams({api:'1',origin:point(a),destination:point(b),travelmode:'driving'});
  if(via.length)q.set('waypoints',via.map(point).join('|'));
  return 'https://www.google.com/maps/dir/?'+q;
+}
+function modeLabel(leg){
+ if(leg.type==='flight')return 'Aereo';
+ return leg.guided?'Auto con guida':'Auto';
 }
 function travelLink(leg){
  return leg.guided?link('Percorso con guida',sources.harbor[1]):link('Mappa stradale',mapsUrl(leg.a,leg.b,leg.via));
@@ -73,7 +77,7 @@ function showPlace(id){
  const mapUrl=mapSearches[id]?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(mapSearches[id]):placeMap(point);
  showModal(picture(id)+'<div class="modal-body"><span class="category">'+tag+'</span><h2 class="modal-title">'+name+'</h2><p>'+detail+'</p><p>'+link('Apri la posizione in Google Maps',mapUrl)+'</p>'+(source?'<p>'+ref(source)+'</p>':'')+'</div>');
 }
-function choosePlan(id){route=id;selected=[...presets[id].defaults];whole=false;regional=id==='angola';expanded=false;saveState();render();get('presets').querySelector('[aria-pressed="true"]').focus();}
+function choosePlan(id){route=id;selected=[...presets[id].defaults];whole=id!=='friends';regional=false;expanded=false;saveState();render();get('presets').querySelector('[aria-pressed="true"]').focus();}
 function render(){
  activeLeg=null;
  days=itinerary(route,selected);
@@ -87,23 +91,29 @@ function render(){
  get('budget-note').textContent=budget.note;
  get('budget-lines').innerHTML=budget.items.map(item=>'<div><dt>'+esc(item.label)+'</dt><dd>'+euro.format(item.amount)+'</dd></div>').join('')+
    '<div class="budget-total"><dt>Totale stimato per persona</dt><dd>'+euro.format(budget.total)+'</dd></div>';
- get('budget-sources').innerHTML=budgetSourcesHtml();
+ get('budget-sources').innerHTML=budgetSourcesHtml(route);
  get('leg-select').innerHTML='<option value="">Panoramica della Namibia</option>'+
    (route==='friends'?'':'<option value="africa">Percorso in Africa australe</option><option value="all">Intero viaggio da Roma</option>')+days.flatMap((day,index)=>day.legs.map(leg=>{
    const value=legs.indexOf(leg);
-   const metric=leg.type==='road'?leg.km+' km':'volo';
-   return '<option value="'+value+'">G'+(index+1)+' · '+places[leg.a][0]+' → '+places[leg.b][0]+' · '+metric+'</option>';
+   const metric=leg.type==='road'?leg.km+' km':leg.time;
+   return '<option value="'+value+'">G'+(index+1)+' · '+modeLabel(leg)+' · '+places[leg.a][0]+' → '+places[leg.b][0]+' · '+metric+'</option>';
  })).join('');
+ const flightLegs=legs.filter(leg=>leg.type==='flight');
+ get('map-flights').textContent=flightLegs.length?flightLegs.map(l=>places[l.a][0]+' → '+places[l.b][0]).join(' · '):'Nessun volo previsto';
+ get('road-list').innerHTML=roadLegs.map(leg=>
+   '<li><button type="button" data-road="'+legs.indexOf(leg)+'">'+places[leg.a][0]+' → '+places[leg.b][0]+' · '+fmt.format(leg.km)+' km'+(leg.guided?' · con guida':'')+'</button></li>'
+ ).join('');
+ get('map-roads').textContent=roadLegs.length+' tratte · '+fmt.format(km)+' km';
  get('stats').innerHTML=[[days.length,'giorni di viaggio'],[fmt.format(km)+' km','tratte stradali'],[hours(minutes),'ore su strada'],[legs.length-roadLegs.length,'collegamenti aerei']].map(([n,title])=>'<div class="stat"><b>'+n+'</b><span>'+title+'</span></div>').join('');
  const used=new Set(days.flatMap(d=>d.sites));
  const stops=Object.keys(dests).filter(k=>used.has(k));
  get('cards').innerHTML=stops.map(id=>'<button class="card" data-place="'+id+'">'+picture(id)+'<span class="card-copy"><span class="category">'+dests[id][1]+'</span><h3>'+dests[id][0]+'</h3><small>'+dests[id][2]+'</small></span></button>').join('');
  get('place-count').textContent=stops.length+' destinazioni';
  get('plan-title').textContent=presets[route].name;
- get('plan-note').textContent=(days.length-1)+' pernottamenti. '+(route==='friends'?'Circuito tratto dal PDF degli amici. Le modifiche selezionate si aggiungono al programma originale. ':'Partenza e rientro a Roma. Cinque giorni con la congregazione e tre giornate intere a Città del Capo. ' )+'I tempi su strada sono indicativi. Le singole tratte riportano la fonte o la dicitura «Stima di itinerario». Aggiungete soste, safari liberi, trasferimenti locali non elencati e attese alla frontiera.'+(route==='friends'?'':' Le uscite a scelta a Robben Island o nei vigneti sono escluse dai chilometri su strada.');
+ get('plan-note').textContent=(days.length-1)+' pernottamenti. '+(route==='friends'?'Circuito tratto dal PDF degli amici. Le modifiche selezionate si aggiungono al programma originale. ':'Partenza e rientro a Roma. Cinque giorni con la congregazione e tre giornate intere a Città del Capo. ' )+'I tempi su strada sono indicativi. Le singole tratte riportano la fonte o la dicitura «Stima di itinerario». Aggiungete soste, safari liberi, trasferimenti locali non elencati e attese alla frontiera.'+(['friends','overland'].includes(route)?'':' Le uscite a scelta a Robben Island o nei vigneti sono escluse dai chilometri su strada.');
  get('timeline').innerHTML=days.map((d,i)=>{
    const totals=d.legs.filter(l=>l.type==='road').reduce((s,l)=>s+l.km,0);
-   const legText=d.legs.map(l=>'<div class="leg"><strong>'+places[l.a][0]+' → '+places[l.b][0]+'</strong><span>'+(l.type==='road'?l.km+' km · '+hours(l.min):'Volo · '+l.time+' · circa '+flightDistance(l))+'</span>'+(l.type==='road'?travelLink(l)+' '+(l.sourceUrl?link(sources[l.source][0],l.sourceUrl):l.source?ref(l.source):'<span>Stima di itinerario</span>'):'')+'</div>').join('');
+   const legText=d.legs.map(l=>'<div class="leg"><strong>'+places[l.a][0]+' → '+places[l.b][0]+'</strong><span>'+(l.type==='road'?modeLabel(l)+' · '+l.km+' km · '+hours(l.min):'Aereo · '+l.time+' · circa '+flightDistance(l))+'</span>'+(l.type==='road'?travelLink(l)+' '+(l.sourceUrl?link(sources[l.source][0],l.sourceUrl):l.source?ref(l.source):'<span>Stima di itinerario</span>'):'')+'</div>').join('');
    return '<details class="day" '+(expanded?'open':'')+'><summary><span class="daynum">G '+String(i+1).padStart(2,'0')+'</span>'+d.title+(totals?'<span class="day-dist">'+fmt.format(totals)+' km</span>':'')+'</summary><div class="day-body"><p>'+d.body+'</p>'+legText+'<p><strong>'+((i===days.length-1)?'Arrivo':'Notte')+'</strong> · '+d.night+'</p></div></details>';
  }).join('');
  get('expand').textContent=expanded?'Comprimi tutti':'Espandi tutti';
@@ -138,7 +148,7 @@ function drawMap(){
  const drawn=new Set();
  shown.forEach((l,i)=>{const pts=[l.a,...l.via,l.b].map(xy).map(p=>p.join(',')).join(' ');const isAir=l.type==='flight';
  parts.push('<polyline points="'+pts+'" fill="none" stroke="'+(isAir?'#3e7681':'#ac502f')+'" stroke-width="'+(isAir?2:3)+'" '+(isAir?'stroke-dasharray="6 5"':'')+' stroke-linejoin="round"/>');
- const tag=l.a+'-'+l.b;if(!drawn.has(tag)){drawn.add(tag);parts.push('<polyline class="map-route" data-leg="'+i+'" tabindex="0" role="button" aria-label="'+places[l.a][0]+' verso '+places[l.b][0]+'" points="'+pts+'" fill="none" stroke="transparent" stroke-width="12"/>');}});
+ const tag=l.a+'-'+l.b;if(!drawn.has(tag)){drawn.add(tag);parts.push('<polyline class="map-route" data-leg="'+i+'" tabindex="0" role="button" aria-label="'+modeLabel(l)+' · '+places[l.a][0]+' verso '+places[l.b][0]+'" points="'+pts+'" fill="none" stroke="transparent" stroke-width="12"/>');}});
  const labels=[];
  nodes.forEach((id,i)=>{const [x,y]=xy(id);const nm=id==='aus'&&selected.includes('split')?'Aus · notte':places[id][0],len=nm.length*6.7+4;
  const spots=[[12,-8],[12,16],[-len-12,-7],[-len-12,18],[9,-20],[9,32]];
@@ -165,8 +175,8 @@ function drawMap(){
  svg.innerHTML=parts.join('');
  const legInfo=leg=>{
    const endpoints='<b>'+places[leg.a][0]+' → '+places[leg.b][0]+'</b>';
-   if(leg.type==='flight')return endpoints+' · Volo · '+leg.time+' · circa '+flightDistance(leg);
-   return endpoints+' · '+fmt.format(leg.km)+' km · '+hours(leg.min)+' · '+
+   if(leg.type==='flight')return endpoints+' · Aereo · '+leg.time+' · circa '+flightDistance(leg);
+   return endpoints+' · '+modeLabel(leg)+' · '+fmt.format(leg.km)+' km · '+hours(leg.min)+' · '+
      travelLink(leg);
  };
  svg.onclick=e=>{
@@ -204,6 +214,15 @@ function renderGuides(){
 get('presets').onclick=e=>{const b=e.target.closest('[data-plan]');if(b)choosePlan(b.dataset.plan);};
 get('choices').onchange=e=>{const k=e.target.value;selected=presets[route].options.filter(o=>o===k?e.target.checked:selected.includes(o));saveState();render();get('choices').querySelector('[value="'+k+'"]').focus();};
 get('cards').onclick=e=>{const b=e.target.closest('[data-place]');if(b)showPlace(b.dataset.place);};
+get('road-list').onclick=e=>{
+ const button=e.target.closest('[data-road]');
+ if(!button)return;
+ activeLeg=Number(button.dataset.road);
+ drawMap();
+ get('road-details').open=false;
+ get('leg-select').focus({preventScroll:true});
+ get('map-panel').scrollIntoView({block:'start'});
+};
 get('leg-select').onchange=e=>{
  const value=e.target.value;
  if(['','africa','all'].includes(value)){
