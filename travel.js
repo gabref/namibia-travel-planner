@@ -4,7 +4,7 @@ const places = {
   rome: ["Roma", 12.25, 41.8],
   luanda: ["Luanda", 13.23, -8.84],
   windhoek: ["Windhoek", 17.08, -22.56],
-  wdh: ["Aeroporto Hosea Kutako (WDH)", 17.4709, -22.4799],
+  wdh: ["Windhoek · Aeroporto Hosea Kutako (WDH)", 17.4709, -22.4799],
   lubango: ["Lubango", 13.49, -14.92],
   ondangwa: ["Ondangwa", 15.96, -17.91],
   namutoni: ["Namutoni", 16.94, -18.81],
@@ -42,6 +42,9 @@ const places = {
   augrabies: ["Augrabies Falls Rest Camp",20.34,-28.593],
   sumbe: ["Sumbe", 13.844, -11.206],
   benguela: ["Benguela", 13.405, -12.579],
+  mariental: ["Mariental",17.941,-24.626],
+  maltahohe: ["Maltahöhe",16.982,-24.835],
+  wvb: ["Aeroporto di Walvis Bay (WVB)",14.646,-22.98],
   keet: ["Keetmanshoop", 18.132, -26.576],
   noord: ["Noordoewer", 17.626, -28.684],
   springbok: ["Springbok", 17.884, -29.664],
@@ -50,6 +53,11 @@ const places = {
   tsumeb: ["Tsumeb", 17.718, -19.248]
 };
 const sources = {
+  keetB1:['B1 tra Windhoek e Keetmanshoop','https://www.namibiareise.de/en/stages/windhoek-keetmanshoop/'],
+  keetMariental:['Keetmanshoop–Mariental','https://www.rome2rio.com/s/Keetmanshoop/Mariental'],
+  maltahoheRoad:['C19 da Mariental','https://www.namibweb.com/solitaire-namibia.htm'],
+  solitaireRoad:['Maltahöhe–Solitaire','https://www.rome2rio.com/s/Maltah%C3%B6he/Solitaire'],
+  wvbRoad:['Walvis Bay–aeroporto','https://www.rome2rio.com/s/Walvis-Bay/Walvis-Bay-Airport-WVB'],
   coastRoad:['VanTele · strada da Walvis Bay a Windhoek','https://mobility.vantele.com.na/routes/walvis-bay-to-windhoek/'],
   routing:['Calcolo del percorso · OSRM','https://project-osrm.org/'],
   osm:['Dati stradali © collaboratori OpenStreetMap · ODbL','https://www.openstreetmap.org/copyright'],
@@ -79,7 +87,7 @@ const presets = {
   angola:{name:'Da Lubango a Etosha via terra',summary:'Volo da Luanda a Lubango, poi in auto oltre il confine',icon:'route',options:['leopard','coast','roadSouth'],defaults:[]},
   overland:{name:'Da Luanda a Città del Capo via terra',summary:'Tre Paesi in auto, con sosta a Etosha e voli solo da e per Roma',icon:'route',options:['extraSafari','winelands','flySouth','flyLubango'],defaults:['winelands']},
   airport:{name:'In cinque fino a Windhoek via Etosha',summary:'In auto da Luanda, poi volo diretto al Capo per voi tre',icon:'route',options:[],defaults:[]},
-  upington:{name:'Verso il Capo via Upington',summary:'In cinque fino a Upington, poi in tre in volo o via campeggi',icon:'route',options:['campDrive'],defaults:[]},
+  upington:{name:'Da Keetmanshoop a Città del Capo',summary:'Confronta Upington, Windhoek e Walvis Bay per il tratto finale',icon:'route',options:['campDrive'],defaults:[]},
   friends:{name:'Il circuito da Windhoek a Etosha e ritorno',summary:'Il giro degli amici via Fish River Canyon, dune e Waterberg',icon:'book',options:['split','sandwich'],defaults:[]}
 };
 const options = {
@@ -146,13 +154,36 @@ function overlandDays(extraSafari){
 }
 const sharedTripDays = 11;
 
+const keetAirports={keetWindhoek:'Windhoek',keetWalvis:'Walvis Bay'};
+function keetExit(choices){return choices.find(k=>Object.hasOwn(keetAirports,k));}
+function keetFlightDays(exit){
+  const coastal=exit==='keetWalvis';
+  const city=coastal?'walvis':'windhoek', airport=coastal?'wvb':'wdh';
+  const approach=coastal?[
+    day('Da Keetmanshoop a Solitaire','Dalla B1 si svolta a Mariental verso Maltahöhe. Pernottamento a Solitaire prima di attraversare il Namib.','Solitaire',[road('keet','mariental',231,160,'keetMariental'),road('mariental','maltahohe',111,85,'maltahoheRoad'),road('maltahohe','solitaire',165,155,'solitaireRoad')]),
+    day('Da Solitaire a Walvis Bay','Lungo la C14, attraverso i passi del Gaub e del Kuiseb, fino alla laguna. Pernottamento sulla costa.','Walvis Bay',[road('solitaire','walvis',234,210,'lodge')],['walvis'])
+  ]:[day('Da Keetmanshoop a Windhoek','Risalite la B1 via Mariental e Rehoboth. Pernottate in città e organizzate il trasferimento a Hosea Kutako per la mattina successiva.','Windhoek',[road('keet','windhoek',496,365,'keetB1',['mariental'])],['windhoek'])];
+  approach.at(-1).endCar=true;
+  const transfer=coastal?road(city,airport,16,25,'wvbRoad'):road(city,airport,45,50);
+  return [...approach,day('Volo da '+keetAirports[exit]+' a Città del Capo','Trasferimento dal centro al terminal e volo diretto. Confermate orario, bagagli e tariffa per tre persone.','Città del Capo',[{...transfer,transfer:true},fly(airport,'cape','circa 2 h 05')],['cape'])];
+}
 function itinerary(id, choices) {
-  return assignTravellers(id, buildItinerary(id, choices));
+  let days=buildItinerary(id,choices);
+  const exit=keetExit(choices);
+  if(exit){
+    const onward=days.findIndex(d=>d.legs[0]?.a==='keet');
+    if(onward>=0){
+      days=days.slice(0,onward).concat(keetFlightDays(exit));
+      if(id!=='upington')days.push(...capeStay(false,false));
+    }
+  }
+  return assignTravellers(id, days);
 }
 function assignTravellers(id, days) {
   // The PDF is a stand-alone reference circuit; Upington is a later extension.
   if (id === 'friends' || id === 'upington') {
-    return days.map((d, i) => ({...d, people:id === 'friends' || i === 0 ? 5 : 3}));
+    const drop=Math.max(0,days.findIndex(d=>d.endCar));
+    return days.map((d, i) => ({...d, people:id === 'friends' || i<=drop ? 5 : 3}));
   }
   // The outbound flight is on G1. Arrival in Luanda on G2 is day one together.
   const arrival = days.findIndex(d => d.legs.some(l => l.a === 'rome' && l.b === 'luanda')) + 1;

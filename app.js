@@ -44,7 +44,12 @@ function readState(){
  satellite=q.get('sat')==='1';
  whole=route!=='friends'&&(!q.has('area')||q.get('area')==='all');
  regional=route!=='friends'&&q.get('area')==='africa';
- selected=q.has('t')?presets[route].options.filter(k=>q.get('t').split(',').includes(k)):[...presets[route].defaults];
+ const tokens=q.has('t')?q.get('t').split(','):presets[route].defaults;
+ selected=presets[route].options.filter(k=>tokens.includes(k));
+ retainKeetExit(keetExit(tokens));
+}
+function retainKeetExit(exit){
+ if(exit && activeBranch(route,[...selected,exit]))selected.push(exit);
 }
 function saveState(){
  const u=new URL(location.href);u.searchParams.set('p',route);u.searchParams.set('t',selected.join(','));if(satellite)u.searchParams.set('sat','1');else u.searchParams.delete('sat');
@@ -62,6 +67,7 @@ function mapsUrl(a,b,via=[]){
 }
 function modeLabel(leg){
  if(leg.type==='flight')return 'Aereo';
+ if(leg.transfer)return 'Navetta';
  return leg.guided?'Auto con guida':'Auto';
 }
 function travelLink(leg){
@@ -102,12 +108,13 @@ function showFuel(rows){
      Math.round(row.litres)+' l per il veicolo · '+money.format(row.perPerson)+' per persona, '+type+
      '. '+link(rate.localPrice+'/l (circa '+money.format(rate.euro)+'/l)',rate.source)+'</li>';
  });
- get('fuel-details').innerHTML=(route==='upington'?'<p>Fino a Upington: 4×4 a gasolio, 12 l/100 km e spesa divisa in cinque. Dopo Upington: compatta a benzina a 7 l/100 km divisa in tre, oppure volo. Margine stradale del 15%.</p><ul>':'<p>Per il 4×4 diesel stimiamo 12 l/100 km, con il 15% di margine sui chilometri elencati per piste e deviazioni. Ogni tratta è divisa fra i viaggiatori presenti quel giorno. Per tour e trasferimenti con carburante incluso mostriamo la quota indicativa già coperta dal relativo budget.</p><ul>')+
+ get('fuel-details').innerHTML=(route==='upington' && !keetExit(selected)?'<p>Fino a Upington: 4×4 a gasolio, 12 l/100 km e spesa divisa in cinque. Dopo Upington: compatta a benzina a 7 l/100 km divisa in tre, oppure volo. Margine stradale del 15%.</p><ul>':'<p>Per il 4×4 diesel stimiamo 12 l/100 km, con il 15% di margine sui chilometri elencati per piste e deviazioni. Ogni tratta è divisa fra i viaggiatori presenti quel giorno. Per tour e trasferimenti con carburante incluso mostriamo la quota indicativa già coperta dal relativo budget.</p><ul>')+
    items.join('')+'</ul><p>Prezzi di riferimento del 23 novembre 2026. Il prezzo alla pompa può variare per località e data. I trasferimenti urbani senza distanza definita rientrano nel forfait locale.</p>';
 }
 function render(){
  activeLeg=null;
  const branch=activeBranch(route,selected);
+ const exit=keetExit(selected);
  days=composeDays(branch,edits,minimal);
  renderComposer(branch);
  const splitIndex=days.findIndex(d=>d.splitFrom);
@@ -115,6 +122,9 @@ function render(){
  if(splitIndex>=0){
    const first=days.findIndex(d=>d.groupDay===1);
    groupPlan.textContent='Roma → Luanda in 3. Dal G'+(first+1)+' al G'+splitIndex+' siete in 5 (11 giorni insieme). Al G'+(splitIndex+1)+' la coppia inizia il rientro a Luanda da '+days[splitIndex].splitFrom+' e voi proseguite in 3.';
+ }else if(route==='upington' && exit){
+   const drop=days.findIndex(d=>d.endCar);
+   groupPlan.textContent='Per salutarvi a '+keetAirports[exit]+' l’undicesima sera, pernottate a Keetmanshoop entro il giorno '+(sharedTripDays-drop-1)+' insieme. Da lì proseguite in cinque fino a '+keetAirports[exit]+'. Poi la coppia riparte per Luanda e voi tre volate al Capo.';
  }else{
    groupPlan.textContent=route==='upington'?'La coppia vi accompagna a Upington. Questa estensione richiede di raggiungere Keetmanshoop entro il decimo giorno insieme e Upington entro l’undicesimo. Il giro via terra attuale arriva a Outjo quella sera.':'Circuito degli amici in Namibia · '+days.length+' giorni sul posto.';
  }
@@ -131,7 +141,7 @@ function render(){
  showFuel(budget.fuel);
  get('budget-lines').innerHTML=budget.items.map(item=>'<div><dt>'+esc(item.label)+'</dt><dd>'+euro.format(item.amount)+'</dd></div>').join('')+
    '<div class="budget-total"><dt>Totale stimato per persona</dt><dd>'+euro.format(budget.total)+'</dd></div>';
- get('budget-sources').innerHTML=budgetSourcesHtml(route);
+ get('budget-sources').innerHTML=budgetSourcesHtml(route,selected);
  get('leg-select').innerHTML='<option value="">Panoramica della Namibia</option>'+
    (route==='friends'?'':'<option value="africa">Percorso in Africa australe</option><option value="all">Intero viaggio da '+(route==='upington'?'Keetmanshoop':'Roma')+'</option>')+days.flatMap((day,index)=>day.legs.map(leg=>{
    const value=legs.indexOf(leg);
@@ -149,8 +159,8 @@ function render(){
  const stops=Object.keys(dests).filter(k=>used.has(k));
  get('cards').innerHTML=stops.map(id=>'<button class="card" data-place="'+id+'">'+picture(id)+'<span class="card-copy"><span class="category">'+dests[id][1]+'</span><h3>'+dests[id][0]+'</h3><small>'+dests[id][2]+'</small></span></button>').join('');
  get('place-count').textContent=stops.length+' destinazioni';
- get('plan-title').textContent=selected.includes('roadSouth') ? 'Fino al Capo in auto via '+(days.some(d=>d.night==='Walvis Bay')?'Walvis Bay':'Windhoek') : route==='overland' && (selected.includes('flySouth') || selected.includes('flyLubango')) ? 'Da Luanda al Capo in auto e aereo' : presets[route].name;
- get('plan-note').textContent=(days.length-1)+' pernottamenti. '+(route==='upington'?'Estensione da Keetmanshoop a Città del Capo via Upington. ':route==='friends'?'Circuito tratto dal PDF degli amici. Le modifiche selezionate si aggiungono al programma originale. ':'Partenza e rientro a Roma. Cinque giorni con la congregazione. Le soste e le giornate aggiunte sono riportate qui sotto. ' )+'I tempi su strada sono indicativi. Le singole tratte riportano la fonte o la dicitura «Stima di itinerario». Aggiungete soste, safari liberi, trasferimenti locali non elencati e attese alla frontiera.'+(['friends','overland','upington'].includes(route)?'':' Le uscite a scelta a Robben Island o nei vigneti sono escluse dai chilometri su strada.');
+ get('plan-title').textContent=exit?'Da Keetmanshoop al Capo via '+keetAirports[exit]:selected.includes('roadSouth') ? 'Fino al Capo in auto via '+(days.some(d=>d.night==='Walvis Bay')?'Walvis Bay':'Windhoek') : route==='overland' && (selected.includes('flySouth') || selected.includes('flyLubango')) ? 'Da Luanda al Capo in auto e aereo' : presets[route].name;
+ get('plan-note').textContent=(days.length-1)+' pernottamenti. '+(route==='upington'?'Estensione da Keetmanshoop a Città del Capo via '+(keetAirports[exit]||'Upington')+'. ':route==='friends'?'Circuito tratto dal PDF degli amici. Le modifiche selezionate si aggiungono al programma originale. ':'Partenza e rientro a Roma. Cinque giorni con la congregazione. Le soste e le giornate aggiunte sono riportate qui sotto. ' )+'I tempi su strada sono indicativi. Le singole tratte riportano la fonte o la dicitura «Stima di itinerario». Aggiungete soste, safari liberi, trasferimenti locali non elencati e attese alla frontiera.'+(['friends','overland','upington'].includes(route)?'':' Le uscite a scelta a Robben Island o nei vigneti sono escluse dai chilometri su strada.');
  get('timeline').innerHTML=days.map((d,i)=>{
    const totals=d.legs.filter(l=>l.type==='road').reduce((s,l)=>s+l.km,0);
    const legText=d.legs.map(l=>'<div class="leg"><strong>'+places[l.a][0]+' → '+places[l.b][0]+'</strong><span>'+(l.type==='road'?modeLabel(l)+' · '+l.km+' km · '+hours(l.min):'Aereo · '+l.time+' · circa '+flightDistance(l))+'</span>'+(l.type==='road'?travelLink(l)+' '+(l.sourceUrl?link(sources[l.source][0],l.sourceUrl):l.source?ref(l.source):'<span>Stima di itinerario</span>'):'')+'</div>').join('');
@@ -408,7 +418,7 @@ get('minimize').onclick=()=>{
 };
 
 get('presets').onclick=e=>{const b=e.target.closest('[data-plan]');if(b)choosePlan(b.dataset.plan);};
-get('choices').onchange=e=>{get('minimum-result').textContent='';const k=e.target.value;selected=presets[route].options.filter(o=>o===k?e.target.checked:selected.includes(o));saveState();render();get('choices').querySelector('[value="'+k+'"]').focus();};
+get('choices').onchange=e=>{get('minimum-result').textContent='';const k=e.target.value,exit=keetExit(selected);selected=presets[route].options.filter(o=>o===k?e.target.checked:selected.includes(o));retainKeetExit(exit);saveState();render();get('choices').querySelector('[value="'+k+'"]').focus();};
 get('cards').onclick=e=>{const b=e.target.closest('[data-place]');if(b)showPlace(b.dataset.place);};
 get('road-list').onclick=e=>{
  const button=e.target.closest('[data-road]');

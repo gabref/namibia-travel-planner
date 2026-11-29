@@ -14,6 +14,12 @@ for (const [id, preset] of Object.entries(presets)) {
     const choices=preset.options.filter((_,i)=>mask & (1 << i));
     const base=itinerary(id,choices);
     branches.push({id,choices,base,keys:base.map(dayKey)});
+    if(!choices.includes('campDrive') && base.some(d=>d.legs[0]?.a==='keet')){
+      for(const exit of Object.keys(keetAirports)){
+        const options=[...choices,exit], days=itinerary(id,options);
+        branches.push({id,choices:options,base:days,keys:days.map(dayKey)});
+      }
+    }
   }
 }
 function activeBranch(id, choices) {
@@ -22,6 +28,8 @@ function activeBranch(id, choices) {
 function branchLabel(b,index) {
   const d=b.base[index];
   const starts=d.legs[0]?.a;
+  const exit=keetExit(b.choices);
+  if(starts==='keet' && exit)return 'Auto → '+keetAirports[exit]+' · volo per Città del Capo';
   // Show the common destination when a multi-day drive replaces one flight.
   if (starts==='luanda' && d.legs[0].type==='road') {
     const end=b.base.findIndex((day,i)=>i>=index && day.night==='Lubango');
@@ -30,13 +38,14 @@ function branchLabel(b,index) {
   if (['windhoek','upington','walvis'].includes(starts) && d.legs[0].type==='road' &&
       ['Keetmanshoop','Augrabies Falls Rest Camp','Windhoek'].includes(d.night)) {
     const end=b.base.findIndex((day,i)=>i>=index && day.night==='Città del Capo');
-    if(end>=index)return 'Auto · '+places[starts][0]+' → Città del Capo ('+(end-index+1)+' giorni)';
+    if(end>=index && b.base.slice(index,end+1).every(d=>!d.legs.some(l=>l.type==='flight')))return 'Auto · '+places[starts][0]+' → Città del Capo ('+(end-index+1)+' giorni)';
   }
   return travelLabel(d);
 }
 function travelLabel(d) {
   if (!d.legs.length) return d.title;
   const first=d.legs[0], last=d.legs.at(-1);
+  if(first.transfer && last.type==='flight')return 'Navetta + aereo · '+places[first.a][0]+' → '+places[last.b][0];
   if (first.a===last.b) return d.title+' · da '+places[first.a][0];
   const mode=first.type==='flight'?'Aereo':'Auto';
   return mode+' · '+places[first.a][0]+' → '+places[last.b][0];

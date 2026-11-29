@@ -57,3 +57,24 @@ check('Rimuovere una visita elimina solo la sua deviazione e le relative spese',
   assert(!cost.items.some(i=>i.label.startsWith('Sandwich Harbour')));
   assert(cost.total<estimateBudget(b.id,b.choices,before).total);
 `);
+check('Dopo Keetmanshoop si raggiunge il terminal scelto e si vola in tre', `
+  for(const [exit,airport,km] of [['keetWindhoek','wdh',541],['keetWalvis','wvb',757]]){
+    const short=activeBranch('upington',[exit]);
+    const days=composeDays(short);
+    assert.equal(days[0].legs[0].a,'keet');
+    assert.deepEqual(Array.from(new Set(days.slice(0,-1).map(d=>d.people))),[5]);
+    assert.equal(days.at(-1).people,3);
+    assert.equal(days.at(-1).legs[0].b,airport);
+    assert.equal(days.at(-1).legs[1].a,airport);
+    assert.equal(days.at(-1).legs[1].b,'cape');
+    assert.equal(days.flatMap(d=>d.legs).reduce((s,l)=>s+(l.km||0),0),km);
+    for(const id of ['safari','desert','angola','overland']){
+      const options=id==='overland'?[exit]:['roadSouth',exit];
+      const ds=composeDays(activeBranch(id,options));
+      assert(ds.some(d=>d.night==='Keetmanshoop'));
+      assert.equal(ds.filter(d=>d.people===5).length,11);
+      const budget=estimateBudget(id,options,ds);
+      assert(!budget.items.some(i=>i.label.includes('Riconsegna a Città del Capo')));
+      assert.equal(budget.items.some(i=>i.label.includes('Riconsegna a Walvis Bay')),airport==='wvb');
+    }
+  }`);

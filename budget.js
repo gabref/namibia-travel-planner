@@ -27,7 +27,7 @@ function fuelByCountry(route, days) {
     let country = 'NA';
     if (angolanStops.has(leg.a) || angolanStops.has(leg.b)) country = 'AO';
     if (southAfricanStops.has(leg.a) || southAfricanStops.has(leg.b)) country = 'ZA';
-    const included = leg.guided || (route !== 'airport' && (country === 'AO' || leg.a === 'oshikango')) ||
+    const included = leg.transfer || leg.guided || (route !== 'airport' && (country === 'AO' || leg.a === 'oshikango')) ||
       (country === 'ZA' && route !== 'overland');
     const distances = totals[country+'-'+people] ??= {country, people, km:{rental:0, included:0}};
     distances.km[included ? 'included' : 'rental'] += leg.km;
@@ -86,7 +86,26 @@ function upingtonBudget(days, drive) {
   return {items,fuel,total,note};
 }
 
+function keetExtensionBudget(exit,days) {
+  const coastal=exit==='keetWalvis', city=coastal?'walvis':'windhoek';
+  const [price,label]=airFares[city+'-cape'];
+  const items=[],fuel=fuelByCountry('upington',days);
+  const add=(label,value)=>items.push({label,amount:Math.round(value)});
+  add('Volo · '+label,price);
+  add('Trasferimenti aeroportuali ai due estremi · ipotesi',25);
+  for(const row of fuel.filter(r=>r.kind==='rental')){
+    add('Gasolio Namibia · in '+row.people,row.perPerson);
+  }
+  add('Pernottamenti in Namibia · ipotesi 30 € per notte',30*(days.length-1));
+  add('Pasti e acqua · ipotesi',25*days.length);
+  const tours=days.filter(d=>d.sites.includes('sandwich')).length;
+  if(tours)add('Tour a Sandwich Harbour',localToEuro(3095)*tours);
+  return {items,fuel,total:items.reduce((sum,item)=>sum+item.amount,0),
+    note:'Quota per uno di voi tre da Keetmanshoop all’arrivo al Capo. Ipotizza il mezzo della coppia fino a '+keetAirports[exit]+'. Comprende il volo, il gasolio condiviso, le notti, i pasti e i trasferimenti aeroportuali. Un eventuale noleggio, il rientro della coppia e il soggiorno al Capo sono da quotare a parte.'};
+}
 function estimateBudget(route, selected, days) {
+  const exit=keetExit(selected);
+  if(route==='upington' && exit)return keetExtensionBudget(exit,days);
   if(route==='upington')return upingtonBudget(days,selected.includes('campDrive'));
   const items = [];
   function add(label, value) {
@@ -94,19 +113,19 @@ function estimateBudget(route, selected, days) {
   }
   const flights = days.flatMap(d => d.legs.filter(l => l.type === 'flight'));
   for (const leg of flights) {
-    const [price, label] = airFares[(leg.a === 'wdh' ? 'windhoek' : leg.a) + '-' + leg.b];
+    const [price, label] = airFares[({wdh:'windhoek',wvb:'walvis'}[leg.a] || leg.a) + '-' + leg.b];
     add('Volo · ' + label, price);
   }
   const landOnly = route === 'friends';
   const overland = route === 'overland';
-  const carAtCape = (overland && !selected.includes('flySouth')) || selected.includes('roadSouth');
+  const carAtCape = !exit && ((overland && !selected.includes('flySouth')) || selected.includes('roadSouth'));
   if (route !== 'airport') {
     const firstRentalDay = landOnly ? 0 : days.findIndex(d =>
       d.night === 'Ondangwa' || d.legs.some(l => l.type === 'flight' && l.b === 'windhoek'));
     const capeFlightDay = days.findIndex(d => d.legs.some(l => l.type === 'flight' && l.b === 'cape'));
     const northernReturn = route === 'angola' && !selected.includes('coast');
     const departureDay = days.findIndex(d => d.legs.some(l => l.a === 'cape' && l.b === 'rome'));
-    const returnDay = carAtCape ? departureDay : landOnly ? days.length - 1 : capeFlightDay - Number(northernReturn);
+    const returnDay = exit ? days.findIndex(d=>d.endCar) : carAtCape ? departureDay : landOnly ? days.length - 1 : capeFlightDay - Number(northernReturn);
     const rentalDays = days.slice(firstRentalDay, returnDay + 1);
     const billableDays = Math.max(6, rentalDays.length);
     const pickupPeople = days[firstRentalDay].people;
@@ -116,7 +135,7 @@ function estimateBudget(route, selected, days) {
       if (people === returnPeople) count += billableDays - rentalDays.length;
       add('4×4 · ' + count + ' giorni in ' + people, count * 106.5 / people);
     }
-    if (flights.some(l => l.a === 'walvis')) add('Riconsegna a Walvis Bay · in '+returnPeople, localToEuro(5000) / returnPeople);
+    if (flights.some(l => l.a === 'walvis' || l.a === 'wvb')) add('Riconsegna a Walvis Bay · in '+returnPeople, localToEuro(5000) / returnPeople);
     if (overland) {
       const driverDays = days.filter(d => d.legs.some(l => l.type === 'road' && angolanStops.has(l.a)));
       add('Auto con autista in Angola e raccordo al confine', driverDays.reduce((sum,d)=>sum+240/d.people,0));
@@ -195,7 +214,12 @@ function estimateBudget(route, selected, days) {
   return {total, items, note:route === 'airport' ? note+' Stima con auto già disponibile per cinque. Comprende il gasolio di andata in Angola e Namibia. Permessi del mezzo, copertura oltreconfine ed eventuale noleggio sono da quotare.' : note, fuel};
 }
 
-function budgetSourcesHtml(route) {
+function budgetSourcesHtml(route,selected=[]) {
+  const exit=keetExit(selected);
+  if(route==='upington' && exit){
+    const fare=airFares[(exit==='keetWalvis'?'walvis':'windhoek')+'-cape'];
+    return '<p>Volo diretto di sola andata. La stima usa la media storica di '+fare[0]+' € a persona. Verificate la data e i bagagli. '+link(fare[2],fare[3])+'.</p><p>Per questa estensione ipotizziamo un 4×4 già disponibile, 12 l/100 km con un margine del 15%, notti a 30 € e pasti a 25 € al giorno per adulto. Per la navetta al terminal namibiano e il trasferimento in città al Capo accantoniamo in tutto 25 € a persona. Le fonti stradali sono nelle singole tappe.</p>';
+  }
   if(route==='airport')return '<p>La quota di uno dei tre comprende voli, pernottamenti, pasti, visto Namibia, ingressi, trasferimenti locali e carburante. Per il volo da Windhoek usiamo la media storica di 160 € a persona. '+link('Tariffe WDH–CPT',airFares['windhoek-cape'][3])+'.</p>'+
     '<p>In Angola e Namibia il calcolo divide il gasolio in cinque. I prezzi al litro sono nel dettaglio carburante. L’ipotesi è un’auto disponibile a Luanda che rientri con la coppia. Verificate i documenti richiesti per la frontiera, i relativi costi e la copertura del mezzo. '+link('Polizia namibiana · documenti del veicolo','https://nampol.gov.na/vehicle-clearance')+'.</p>'+
     '<p>Per Etosha stimiamo due giornate di ingresso. La notte a Namutoni e quella vicino a WDH sono ipotesi da 30 € a persona ciascuna. Concordate pernottamento e navetta prima di fissare il volo. '+link('Namutoni · Namibia Wildlife Resorts','https://www.nwr.com.na/resorts/namutoni-resort/')+' · '+link('Tariffe di Etosha','https://www.etoshanationalpark.org/times-fees')+'.</p>';
