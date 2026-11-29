@@ -10,7 +10,6 @@ const airFares = {
   'cape-rome': [590, 'Città del Capo → Roma', 'Media storica Opodo', 'https://www.opodo.it/voli/citta-del-capo-roma/CPT/ROM/']
 };
 const localToEuro = amount => amount / 18.9949;
-const travellers = 5;
 
 const dieselRates = {
   AO: {name:'Angola', localPrice:'420 Kz', euro:0.418, source:'https://www.globalpetrolprices.com/Angola/diesel_prices/'},
@@ -22,7 +21,7 @@ const southAfricanStops = new Set(['springbok','clan','cape','chapmans','capepoi
 
 function fuelByCountry(route, days) {
   const totals = {};
-  for (const leg of days.flatMap(day => day.legs)) {
+  for (const {leg,people} of days.flatMap(day => day.legs.map(leg => ({leg, people:day.people})))) {
     if (leg.type !== 'road') continue;
     // Oshikango and Noordoewer are the division points of the two border drives.
     let country = 'NA';
@@ -30,16 +29,16 @@ function fuelByCountry(route, days) {
     if (southAfricanStops.has(leg.a) || southAfricanStops.has(leg.b)) country = 'ZA';
     const included = leg.guided || country === 'AO' || leg.a === 'oshikango' ||
       (country === 'ZA' && route !== 'overland');
-    const distances = totals[country] ??= {rental:0, included:0};
-    distances[included ? 'included' : 'rental'] += leg.km;
+    const distances = totals[country+'-'+people] ??= {country, people, km:{rental:0, included:0}};
+    distances.km[included ? 'included' : 'rental'] += leg.km;
   }
   const rows = [];
-  for (const [country, distances] of Object.entries(totals)) {
+  for (const {country, people, km:distances} of Object.values(totals)) {
     for (const [kind, km] of Object.entries(distances)) {
       if (!km) continue;
       const rate = dieselRates[country];
       const litres = km * 1.15 * 12 / 100;
-      rows.push({country, kind, km, litres, perPerson:litres * rate.euro / travellers});
+      rows.push({country, people, kind, km, litres, perPerson:litres * rate.euro / people});
     }
   }
   return rows;
@@ -57,8 +56,8 @@ function upingtonBudget(days, drive) {
     add(label,perPerson);
   }
   const [namibia, southAfrica]=days[0].legs;
-  addFuel(namibia.km,dieselRates.NA,12,5,'Fino a Upington · gasolio Namibia in 5');
-  addFuel(southAfrica.km,dieselRates.ZA,12,5,'Fino a Upington · gasolio Sudafrica in 5');
+  addFuel(namibia.km,dieselRates.NA,12,days[0].people,'Fino a Upington · gasolio Namibia in 3');
+  addFuel(southAfrica.km,dieselRates.ZA,12,days[0].people,'Fino a Upington · gasolio Sudafrica in 3');
   add('Upington · notte e pasti della prima giornata, ipotesi per adulto',45+25);
   const shared=items.reduce((sum,item)=>sum+item.amount,0);
   if(drive){
@@ -76,7 +75,7 @@ function upingtonBudget(days, drive) {
   const continuation=items.reduce((sum,item)=>sum+item.amount,0)-shared;
   add('Pasti da Upington all’arrivo · 25 € per persona al giorno',(days.length-1)*25);
   const total=items.reduce((sum,item)=>sum+item.amount,0);
-  const note='Quota per uno dei tre fino all’arrivo a Città del Capo. Da Upington: circa '+continuation+' € a testa ('+(continuation*3)+' € in tre) per '+(drive?'auto, carburante, due campeggi e ingresso':'volo e trasferimenti')+', più i pasti. Prima di Upington consideriamo il carburante del mezzo già disponibile in cinque e una notte di transito. Eventuale noleggio del primo mezzo, permessi di frontiera, attrezzatura da campeggio e soggiorno al Capo da quotare a parte.';
+  const note='Quota per uno dei tre fino all’arrivo a Città del Capo. Da Upington: circa '+continuation+' € a testa ('+(continuation*3)+' € in tre) per '+(drive?'auto, carburante, due campeggi e ingresso':'volo e trasferimenti')+', più i pasti. Prima di Upington consideriamo il carburante di un mezzo ipotizzato per voi tre e una notte di transito. Eventuale noleggio del primo mezzo, permessi di frontiera, attrezzatura da campeggio e soggiorno al Capo da quotare a parte.';
   return {items,fuel,total,note};
 }
 
@@ -101,17 +100,25 @@ function estimateBudget(route, selected, days) {
   const returnDay = overland ? departureDay : landOnly ? days.length - 1 : capeFlightDay - Number(northernReturn);
   const rentalDays = days.slice(firstRentalDay, returnDay + 1);
   const billableDays = Math.max(6, rentalDays.length);
-  add('4×4 condiviso · ' + billableDays + ' giorni', billableDays * 106.5 / travellers);
-  if (flights.some(l => l.a === 'walvis')) add('Riconsegna a Walvis Bay · riferimento', localToEuro(5000) / travellers);
-  if (overland) {
-    add('Auto con autista in Angola e raccordo al confine · ipotesi per 4 giorni', 4 * 240 / travellers);
-    add('Riconsegna a Città del Capo · riferimento', localToEuro(13500) / travellers);
-    add('Autorizzazione transfrontaliera e oneri · accantonamento per gruppo ripartito', 150 / travellers);
+  const pickupPeople = days[firstRentalDay].people;
+  const returnPeople = days[returnDay].people;
+  for (const people of new Set(rentalDays.map(d => d.people))) {
+    let count = rentalDays.filter(d => d.people === people).length;
+    if (people === returnPeople) count += billableDays - rentalDays.length;
+    add('4×4 · ' + count + ' giorni in ' + people, count * 106.5 / people);
   }
-  if (route === 'angola' || overland) add('Consegna a Ondangwa · accantonamento', 500 / travellers);
+  if (flights.some(l => l.a === 'walvis')) add('Riconsegna a Walvis Bay · in '+returnPeople, localToEuro(5000) / returnPeople);
+  if (overland) {
+    const driverDays = days.filter(d => d.legs.some(l => l.type === 'road' && angolanStops.has(l.a)));
+    add('Auto con autista in Angola e raccordo al confine', driverDays.reduce((sum,d)=>sum+240/d.people,0));
+    add('Riconsegna a Città del Capo · in '+returnPeople, localToEuro(13500) / returnPeople);
+    const crossing = days.find(d => d.legs.some(l => l.b === 'springbok'));
+    add('Autorizzazione transfrontaliera e oneri · in '+crossing.people, 150 / crossing.people);
+  }
+  if (route === 'angola' || overland) add('Consegna a Ondangwa · in '+pickupPeople, 500 / pickupPeople);
   const fuel = fuelByCountry(route, days);
   for (const row of fuel) {
-    if (row.kind === 'rental') add('Gasolio · ' + dieselRates[row.country].name, row.perPerson);
+    if (row.kind === 'rental') add('Gasolio · ' + dieselRates[row.country].name+' · in '+row.people, row.perPerson);
   }
 
   let lodging = 0;
@@ -132,12 +139,14 @@ function estimateBudget(route, selected, days) {
 
   const sites = days.flatMap(d => d.sites);
   const parkForSite = {etosha:'Etosha', sossusvlei:'Namib', sesriem:'Namib', fish:'Canyon', waterberg:'Waterberg'};
+  let parkCost = 0;
   const parkDays = days.reduce((count, d) => {
     const parks = new Set(d.sites.map(s => parkForSite[s]).filter(Boolean));
     if (d.legs.some(l => l.a === 'halali' && (l.b === 'waterberg' || l.b === 'namutoni'))) parks.add('Etosha');
+    parkCost += parks.size * (280 + 60 / d.people);
     return count + parks.size;
   }, 0);
-  if (parkDays) add('Parchi namibiani · ' + parkDays + ' giorni stimati', localToEuro(parkDays * (280 + 60 / travellers)));
+  if (parkDays) add('Parchi namibiani · ' + parkDays + ' giorni stimati', localToEuro(parkCost));
   if (sites.includes('quiver')) add('Quivertree e Giant’s Playground · accantonamento', localToEuro(250));
   if (sites.includes('sossusvlei')) add('Navetta per le dune', localToEuro(180));
   if (sites.includes('okonjima')) add('Tracking del leopardo', localToEuro(1600));
@@ -151,26 +160,26 @@ function estimateBudget(route, selected, days) {
   if (route === 'angola') add('Escursioni da Lubango e trasferimento di frontiera · ipotesi', 150);
   const total = items.reduce((sum, item) => sum + item.amount, 0);
   const note = landOnly
-    ? 'Per adulto, solo circuito in Namibia. Voli di andata e ritorno esclusi.'
-    : 'Per adulto, da Roma a Roma. Voli e spese condivise per cinque adulti inclusi.';
+    ? 'Circuito di riferimento del PDF. Simulazione per cinque sul posto, senza voli internazionali.'
+    : 'Quota per uno di voi tre, da Roma a Roma. A Luanda si unisce la coppia. Le spese del veicolo seguono il numero di presenti per giornata. Il rientro separato della coppia a Luanda è da organizzare e quotare a parte.';
   return {total, items, note, fuel};
 }
 
 function budgetSourcesHtml(route) {
   if(route==='upington')return '<p>Per arrivare al Capo in giornata valutate Airlink. Il diretto impiega circa 1 h 15. Abbiamo usato un prezzo osservato di 171 € a persona il 26 febbraio 2027. Orari, prezzo per tre posti e bagagli da verificare sulle vostre date. '+link('Volo e tariffa osservata','https://zbordirect.com/en/low-cost/from-south-africa/to-south-africa/upington-cape-town')+'.</p>'+
     '<p>La strada diretta Upington–Città del Capo è di circa 829 km e 9 h 25 di guida prima delle soste. La variante in mappa passa dalle cascate e dal Namaqualand: circa 1.001 km in tre giorni. Stimiamo 35 €/giorno per una compatta e usiamo come riferimento 2.337 R per la riconsegna in altra città. Richiedete il totale UTN–CPT con chilometri illimitati, assicurazione e bagagli per tre. '+link('Ritiro a Upington','https://www.avis.co.za/drive-avis/car-hire-locations/africa/south-africa/upington/upington-airport')+' · '+link('Condizioni e supplementi Avis','https://production.rent-at-avis.com/avisonline/terms.nsf/TermsByCountryAndLngCategories/ZA-GB-Common')+'.</p>'+
-    '<p>Ad Augrabies stimiamo 375 R per due più 122 R per il terzo adulto e 325 R di ingresso per adulto internazionale. A Springbok il campeggio comunica il prezzo su richiesta. Verificate se potete tenere tenda e materassini dopo la separazione a Upington. '+link('Piazzole Augrabies','https://augrabiesnationalpark.co.za/accommodation-and-prices/camping/')+' · '+ref('cape')+' · '+link('Springbok Caravan Park','https://www.springbokkaravaanpark.co.za/')+'. Cambio di riferimento 1 € = 18,9949 R.</p>';
+    '<p>Ad Augrabies stimiamo 375 R per due più 122 R per il terzo adulto e 325 R di ingresso per adulto internazionale. A Springbok il campeggio comunica il prezzo su richiesta. Verificate se potete tenere tenda e materassini dopo la separazione dalla coppia. '+link('Piazzole Augrabies','https://augrabiesnationalpark.co.za/accommodation-and-prices/camping/')+' · '+ref('cape')+' · '+link('Springbok Caravan Park','https://www.springbokkaravaanpark.co.za/')+'. Cambio di riferimento 1 € = 18,9949 R.</p>';
 
   const flightList = Object.values(airFares).map(([price, title, method, url]) =>
     '<li>' + title + ' · ' + price.toLocaleString('it-IT') + ' €. ' + link(method,url) + '</li>').join('');
-  return '<h3>Come leggere la stima</h3><p>Verifica del 29 novembre 2026 per febbraio–marzo 2027. Importi in euro per adulto. Ogni voce è arrotondata prima della somma. Biglietti, camere e mezzo per cinque persone richiedono conferma sulle stesse date.</p>' +
+  return '<h3>Come leggere la stima</h3><p>Verifica del 29 novembre 2026 per febbraio–marzo 2027. Importi in euro per adulto. Ogni voce è arrotondata prima della somma. Biglietti, camere e mezzo richiedono conferma sulle stesse date.</p>' +
     (route==='overland'?'<h3>'+presets.overland.name+'</h3><p>Per i quattro giorni di strada in Angola, compreso il raccordo per Ondangwa, ipotizziamo 240 € al giorno per gruppo con autista e carburante. Il 4×4 namibiano è conteggiato dal ritiro a Ondangwa alla partenza da Città del Capo. Usiamo il riferimento di 13.500 N$ per la riconsegna al Capo e accantoniamo 150 € per gruppo per gli oneri transfrontalieri. Richiedere un preventivo unico che confermi ritiro, copertura in Sudafrica e riconsegna. Le notti di transito in Angola e Sudafrica sono stimate a 45 € per adulto. '+link('Riconsegne Advanced Car Hire','https://www.advancedcarhire.com/one-way-fees/')+'.</p>':'') +
     '<h3>Voli di sola andata</h3><ul>' + flightList + '</ul><p>Le medie riflettono le vendite storiche degli intermediari. Per Lubango usiamo un prezzo osservato. Bagagli acquistati a parte, scelta del posto e differenze da biglietti multidestinazione sono esclusi.</p>' +
     '<h3>Fuoristrada e carburante</h3><p>Hilux attrezzato per 3–5 persone. Media semplice di due categorie Asco, Budget VTT e standard T. Fino al 14 marzo 2027 costano 93 e 120 € al giorno per veicolo, quindi usiamo 106,50 €. Dal 15 marzo il riferimento sale a 116 € (102 e 130 €). Il totale usa la prima fascia. Contiamo i giorni di calendario dal ritiro alla riconsegna inclusi, con almeno sei giorni per applicare il listino. Confermare orari, quinto letto e capacità bagagli. ' +
     link('Listino Asco 2027','https://www.ascocarhire.com/rates-2027.html') + '.</p>' +
     '<p>Per la costa usiamo come confronto i 5.000 N$ di Advanced Car Hire per veicolo. Per il ritiro a Ondangwa accantoniamo 500 € per gruppo, da quotare. Franchigia, coperture aggiuntive e cauzione sono escluse. ' +
     link('Riconsegne Advanced Car Hire','https://www.advancedcarhire.com/one-way-fees/') + '.</p>' +
-    '<h3>Notti, attività e spese locali</h3><p>Per adulto a notte: Okaukuejo 460 N$, Sesriem 670 N$, Spitzkoppe 320 N$ con accesso incluso e Okonjima 880 N$ più 385 N$ di contributo alla riserva. Per le altre notti ipotizziamo 45 € a testa in Angola o al Capo, 30 € in Namibia. Pasti e acqua 25 € per giornata a terra. Per i parchi namibiani di gruppo 1 stimiamo un ingresso per parco e giorno di visita previsto, inclusi Etosha e Waterberg nella giornata di trasferimento fra i due. Applichiamo 280 N$ per adulto internazionale più 60 N$ per il veicolo namibiano divisi fra cinque. Gli orari di ingresso e uscita possono modificare le giornate addebitate. Le spese di trasferimento sono ipotesi per persona. Le guide facoltative di Spitzkoppe e le degustazioni nei vigneti sono escluse. A Quivertree accantoniamo 250 N$ a persona da confermare sul posto. Nei percorsi con l’opzione Robben Island usiamo 600 R a testa come riferimento per la terza giornata al Capo. Assicurazione sanitaria, mance, acquisti personali e costi aggiuntivi per documenti restano da quotare. ' +
+    '<h3>Notti, attività e spese locali</h3><p>Per adulto a notte: Okaukuejo 460 N$, Sesriem 670 N$, Spitzkoppe 320 N$ con accesso incluso e Okonjima 880 N$ più 385 N$ di contributo alla riserva. Per le altre notti ipotizziamo 45 € a testa in Angola o al Capo, 30 € in Namibia. Pasti e acqua 25 € per giornata a terra. Per i parchi namibiani di gruppo 1 stimiamo un ingresso per parco e giorno di visita previsto, inclusi Etosha e Waterberg nella giornata di trasferimento fra i due. Applichiamo 280 N$ per adulto internazionale più 60 N$ per il veicolo namibiano ripartiti fra i presenti quel giorno. Gli orari di ingresso e uscita possono modificare le giornate addebitate. Le spese di trasferimento sono ipotesi per persona. Le guide facoltative di Spitzkoppe e le degustazioni nei vigneti sono escluse. A Quivertree accantoniamo 250 N$ a persona da confermare sul posto. Nei percorsi con l’opzione Robben Island usiamo 600 R a testa come riferimento per la terza giornata al Capo. Assicurazione sanitaria, mance, acquisti personali e costi aggiuntivi per documenti restano da quotare. ' +
     link('Quivertree','https://www.namibiareise.de/en/sights/quiver-tree-forest/') + ' · ' + link('Spitzkoppe','https://www.nwrnamibia.com/spitzkoppe-community-campsite-prices.htm') + ' · ' + link('Robben Island Museum','https://www.robben-island.org.za/tour-types/') + ' · ' + link('Tariffe dei parchi','https://www.nwr.com.na/wp-content/uploads/2026/10/Namibia-Park-Entrance-Fees-April-2026.pdf') + ' · ' + link('Okaukuejo','https://www.nwr.com.na/resorts/okaukuejo-resort/') + ' · ' + link('Sesriem e navetta','https://www.nwr.com.na/resorts/sesriem-campsite/') + '.</p>' +
     '<p>Visto Namibia 1.600 N$ per passaporto italiano. Tracking Okonjima 1.600 N$ in bassa stagione. Sandwich Harbour 3.095 N$ dal listino 2026, da riquotare per il 2027. Al Capo includiamo funivia A/R online (475 R), Boulders (282 R) e Cape Point (592 R). ' +
     link('Farnesina','https://www.viaggiaresicuri.it/schede_paese/pdf/NAM.pdf') + ' · ' +

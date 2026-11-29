@@ -6,7 +6,7 @@ const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;'
 const link = (label,url) => '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>';
 const ref = key => link(...sources[key]);
 const dests = {
- upington:['Upington','Cambio di mezzo','Qui il gruppo passa da cinque a tre.','Gli aeroporti di partenza e arrivo sono UTN e CPT. Se scegliete la strada, riservate il secondo mezzo con riconsegna al Capo.','upington'],
+ upington:['Upington','Cambio di mezzo','Da qui voi tre potete proseguire in auto o in aereo.','Gli aeroporti di partenza e arrivo sono UTN e CPT. Se scegliete la strada, riservate il secondo mezzo con riconsegna al Capo.','upington'],
  augrabies:['Augrabies Falls','Parco nazionale','Cascate e belvedere sulla gola del fiume Orange.','La cascata scende per circa 56 metri. Il campeggio del rest camp permette di visitare i belvedere prima di ripartire. '+link('Parco e campeggio SANParks','https://www.sanparks.org/parks/augrabies-falls'),'augrabies'],
  springbok:['Springbok e Goegap','Namaqualand','Paesaggio granitico e piante succulente.','Camping a Springbok. La riserva di Goegap è una deviazione facoltativa di circa 15 km per senso. La stagione dei fiori è in genere agosto–settembre. '+link('Campeggio e dintorni','https://www.springbokkaravaanpark.co.za/'),'springbok'],
  etosha:['Etosha National Park','Safari','Le pozze e la savana di Okaukuejo.','La pozza di Okaukuejo si osserva dall’interno del campo. Durante il safari restate nel veicolo fuori dalle aree autorizzate e rientrate prima della chiusura dei cancelli.','etosha','park'],
@@ -90,12 +90,21 @@ function showFuel(rows){
      Math.round(row.litres)+' l per il veicolo · '+money.format(row.perPerson)+' per persona, '+type+
      '. '+link(rate.localPrice+'/l (circa '+money.format(rate.euro)+'/l)',rate.source)+'</li>';
  });
- get('fuel-details').innerHTML=(route==='upington'?'<p>Fino a Upington: 4×4 a gasolio, 12 l/100 km e spesa divisa in cinque. Dopo Upington: compatta a benzina a 7 l/100 km divisa in tre, oppure volo. Margine stradale del 15%.</p><ul>':'<p>Per il 4×4 diesel stimiamo 12 l/100 km, con il 15% di margine sui chilometri elencati per piste e deviazioni. La spesa è divisa tra cinque adulti. Per tour e trasferimenti con carburante incluso mostriamo la quota indicativa già coperta dal relativo budget.</p><ul>')+
+ get('fuel-details').innerHTML=(route==='upington'?'<p>Fino a Upington: 4×4 a gasolio, 12 l/100 km e spesa divisa in tre. Dopo Upington: compatta a benzina a 7 l/100 km divisa in tre, oppure volo. Margine stradale del 15%.</p><ul>':'<p>Per il 4×4 diesel stimiamo 12 l/100 km, con il 15% di margine sui chilometri elencati per piste e deviazioni. Ogni tratta è divisa fra i viaggiatori presenti quel giorno. Per tour e trasferimenti con carburante incluso mostriamo la quota indicativa già coperta dal relativo budget.</p><ul>')+
    items.join('')+'</ul><p>Prezzi di riferimento del 23 novembre 2026. Il prezzo alla pompa può variare per località e data. I trasferimenti urbani senza distanza definita rientrano nel forfait locale.</p>';
 }
 function render(){
  activeLeg=null;
  days=itinerary(route,selected);
+ const splitIndex=days.findIndex(d=>d.splitFrom);
+ const groupPlan=get('group-plan');
+ if(splitIndex>=0){
+   const first=days.findIndex(d=>d.groupDay===1);
+   groupPlan.textContent='Roma → Luanda in 3. Dal G'+(first+1)+' al G'+splitIndex+' siete in 5 (11 giorni insieme). Al G'+(splitIndex+1)+' la coppia inizia il rientro a Luanda da '+days[splitIndex].splitFrom+' e voi proseguite in 3.';
+ }else{
+   groupPlan.textContent=route==='upington'?'Ipotesi successiva agli 11 giorni insieme: voi tre raggiungete Upington. Da lì scegliete tra volo e strada per il Capo. Il mezzo fino a Upington è da concordare.':'Il circuito degli amici è un riferimento autonomo di 10 giorni sul posto.';
+ }
+
  get('presets').innerHTML=Object.entries(presets).map(([id,p])=>'<button class="preset" data-plan="'+id+'" aria-pressed="'+(route===id)+'"><span class="ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">'+icons[p.icon]+'</svg></span><span><b>'+p.name+'</b><small>'+p.summary+'</small></span><i class="radio" aria-hidden="true"></i></button>').join('');
  get('choices').innerHTML=presets[route].options.map(k=>'<label><input type="checkbox" value="'+k+'" '+(selected.includes(k)?'checked':'')+'>'+options[k]+'</label>').join('');
  const legs=days.flatMap(d=>d.legs), roadLegs=legs.filter(l=>l.type==='road');
@@ -130,7 +139,7 @@ function render(){
  get('timeline').innerHTML=days.map((d,i)=>{
    const totals=d.legs.filter(l=>l.type==='road').reduce((s,l)=>s+l.km,0);
    const legText=d.legs.map(l=>'<div class="leg"><strong>'+places[l.a][0]+' → '+places[l.b][0]+'</strong><span>'+(l.type==='road'?modeLabel(l)+' · '+l.km+' km · '+hours(l.min):'Aereo · '+l.time+' · circa '+flightDistance(l))+'</span>'+(l.type==='road'?travelLink(l)+' '+(l.sourceUrl?link(sources[l.source][0],l.sourceUrl):l.source?ref(l.source):'<span>Stima di itinerario</span>'):'')+'</div>').join('');
-   return '<details class="day" '+(expanded?'open':'')+'><summary><span class="daynum">G '+String(i+1).padStart(2,'0')+'</span>'+d.title+(totals?'<span class="day-dist">'+fmt.format(totals)+' km</span>':'')+'</summary><div class="day-body"><p>'+d.body+'</p>'+legText+'<p><strong>'+((i===days.length-1)?'Arrivo':'Notte')+'</strong> · '+d.night+'</p></div></details>';
+   return '<details class="day" '+(expanded?'open':'')+'><summary><span class="daynum">G '+String(i+1).padStart(2,'0')+'</span>'+(d.splitFrom?'La coppia riparte · ':'')+d.title+(totals?'<span class="day-dist">'+fmt.format(totals)+' km</span>':'')+'</summary><div class="day-body"><p><strong>'+d.people+' viaggiatori</strong>'+(d.groupDay?' · Giorno '+d.groupDay+' di '+sharedTripDays+' con la coppia':'')+'</p>'+(d.splitFrom?'<p>Da '+esc(d.splitFrom)+' la coppia parte per Luanda. Le tratte seguenti sono quelle di voi tre.</p>':'')+'<p>'+d.body+'</p>'+legText+'<p><strong>'+((i===days.length-1)?'Arrivo':'Notte')+'</strong> · '+d.night+'</p></div></details>';
  }).join('');
  get('expand').textContent=expanded?'Comprimi tutti':'Espandi tutti';
  drawMap();

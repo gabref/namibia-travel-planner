@@ -109,3 +109,5 @@ html { scroll-padding-top: 7rem; }
 .map-cluster text { font-size: 12px; }
 #cluster-hint { margin: 0; padding: .45rem .85rem; font-size: .86rem; }
 .map-info ul { margin: .3rem 0; padding-left: 1.4rem; }
+
+.group-plan { max-width: 85ch; margin: 0 0 1.2rem; padding-left: .8rem; border-left: 3px solid var(--clay); }

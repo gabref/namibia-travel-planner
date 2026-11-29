@@ -74,7 +74,7 @@ const presets = {
   desert:{name:'Le dune di Sossusvlei e Walvis Bay',summary:'Da Windhoek alla costa in auto via Sesriem e Deadvlei',icon:'mountain',options:['granite','sandwich'],defaults:['sandwich']},
   angola:{name:'Da Lubango a Etosha via terra',summary:'Volo da Luanda a Lubango, poi in auto oltre il confine',icon:'route',options:['leopard','coast'],defaults:[]},
   overland:{name:'Da Luanda a Città del Capo via terra',summary:'Tre Paesi in auto, con sosta a Etosha e voli solo da e per Roma',icon:'route',options:['extraSafari','winelands'],defaults:['winelands']},
-  upington:{name:'Verso il Capo via Upington',summary:'In cinque dalla Namibia, poi in tre in volo o in auto con due campeggi',icon:'route',options:['campDrive'],defaults:[]},
+  upington:{name:'Verso il Capo via Upington',summary:'Estensione in tre dopo il saluto alla coppia: volo o auto con campeggi',icon:'route',options:['campDrive'],defaults:[]},
   friends:{name:'Il circuito da Windhoek a Etosha e ritorno',summary:'Il giro degli amici via Fish River Canyon, dune e Waterberg',icon:'book',options:['split','sandwich'],defaults:[]}
 };
 const options = {
@@ -136,10 +136,28 @@ function overlandDays(extraSafari){
     day('Arrivo a Città del Capo','Ultima tappa sulla N7. Il mezzo resta disponibile per le giornate al Capo.','Città del Capo',[road('clan','cape',230,185)],['cape'])
   ];
 }
-function itinerary(id,choices) {
+const sharedTripDays = 11;
+
+function itinerary(id, choices) {
+  const days = buildItinerary(id, choices);
+  // The PDF is a stand-alone reference circuit; Upington is a later extension.
+  if (id === 'friends' || id === 'upington') {
+    return days.map(d => ({...d, people:id === 'friends' ? 5 : 3}));
+  }
+  // The outbound flight is on G1. Arrival in Luanda on G2 is day one together.
+  const arrival = days.findIndex(d => d.legs.some(l => l.a === 'rome' && l.b === 'luanda')) + 1;
+  const split = arrival + sharedTripDays;
+  return days.map((d, index) => {
+    const groupDay = index - arrival + 1;
+    return {...d, people:groupDay >= 1 && index < split ? 5 : 3,
+      groupDay:index >= arrival && index < split ? groupDay : null,
+      splitFrom:index === split ? days[index-1].night : null};
+  });
+}
+function buildItinerary(id,choices) {
   const has=k=>choices.includes(k), days=[];
   if(id==='upington'){
-    days.push(day('In cinque fino a Upington','Partenza ipotizzata da Keetmanshoop. Percorrete la B3 e la N10 via Ariamsvlei–Nakop. Lasciate margine per le formalità di frontiera e concordate la copertura dell’auto in Sudafrica. Notte a Upington prima di separarvi.','Upington',[road('keet','borderEast',340,230),road('borderEast','upington',133,95)],['upington']));
+    days.push(day('In tre fino a Upington','Partenza ipotizzata da Keetmanshoop. Percorrete la B3 e la N10 via Ariamsvlei–Nakop. Lasciate margine per le formalità di frontiera e concordate la copertura dell’auto in Sudafrica. Notte a Upington prima del volo o del cambio di mezzo.','Upington',[road('keet','borderEast',340,230),road('borderEast','upington',133,95)],['upington']));
     if(!has('campDrive')){
       days.push(day('In tre sul volo diretto per il Capo','Trasferimento all’aeroporto di Upington, volo Airlink UTN–CPT e trasferimento in città. Verificare orario e bagaglio per la data scelta.','Città del Capo',[fly('upington','cape','circa 1 h 15')]));
     }else{
@@ -167,7 +185,7 @@ function itinerary(id,choices) {
     return days;
   }
   days.push(day('Da Roma a Luanda','Volo con scalo e trasferimento dall’aeroporto NBJ. Le durate dei voli dipendono dalle coincidenze.','In viaggio',[fly('rome','luanda','con scalo')]),
-    day('Arrivo in Angola','Sistemazione e organizzazione con la congregazione ospitante. Luanda è la base ipotizzata.','Luanda',[],['luanda']));
+    day('Arrivo in Angola','Arrivate in tre e incontrate la coppia a Luanda. Sistemazione e organizzazione con la congregazione ospitante.','Luanda',[],['luanda']));
   for(let i=0;i<5;i++)days.push(day(i===2?'Servizio e visita alla Betel':'Giornata con la congregazione',i===2?'Visita alla filiale di Talatona su prenotazione. Concordare la mezza giornata con chi vi ospita.':'Giornata riservata alla predicazione. Sede e programma da confermare con i referenti locali.','Luanda',[],i===2?['luanda']:[]));
   if(id==='overland')return days.concat(overlandDays(has('extraSafari')),capeStay(true,has('winelands')));
   if(id==='angola'){
