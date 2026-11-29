@@ -45,7 +45,43 @@ function fuelByCountry(route, days) {
   return rows;
 }
 
+const petrolSA = {name:'Sudafrica',localPrice:'29,81 R',euro:localToEuro(29.81),source:'https://www.globalpetrolprices.com/South-Africa/gasoline_prices/'};
+
+function upingtonBudget(days, drive) {
+  const items=[], fuel=[];
+  const add=(label,value)=>items.push({label, amount:Math.round(value)});
+  function addFuel(km, rate, consumption, people, label) {
+    const litres=km*1.15*consumption/100;
+    const perPerson=litres*rate.euro/people;
+    fuel.push({kind:'rental',rate,km,litres,perPerson,people});
+    add(label,perPerson);
+  }
+  const [namibia, southAfrica]=days[0].legs;
+  addFuel(namibia.km,dieselRates.NA,12,5,'Fino a Upington · gasolio Namibia in 5');
+  addFuel(southAfrica.km,dieselRates.ZA,12,5,'Fino a Upington · gasolio Sudafrica in 5');
+  add('Upington · notte e pasti della prima giornata, ipotesi per adulto',45+25);
+  const shared=items.reduce((sum,item)=>sum+item.amount,0);
+  if(drive){
+    const km=days.slice(1).flatMap(d=>d.legs).reduce((sum,leg)=>sum+leg.km,0);
+    add('Compatta · 3 giorni a 35 € per veicolo, divisi in 3',3*35/3);
+    add('Riconsegna al Capo · riferimento Avis di 2.337 R, divisi in 3',localToEuro(2337)/3);
+    addFuel(km,petrolSA,7,3,'Benzina della compatta · in 3');
+    add('Augrabies · piazzola per tre (497 R totali)',localToEuro(497)/3);
+    add('Augrabies · ingresso internazionale per adulto (un giorno)',localToEuro(325));
+    add('Springbok · piazzola, ipotesi 30 € totali',30/3);
+  }else{
+    add('Volo diretto UTN–CPT · sola andata a persona',171);
+    add('Trasferimenti aeroportuali · ipotesi per persona',15);
+  }
+  const continuation=items.reduce((sum,item)=>sum+item.amount,0)-shared;
+  add('Pasti da Upington all’arrivo · 25 € per persona al giorno',(days.length-1)*25);
+  const total=items.reduce((sum,item)=>sum+item.amount,0);
+  const note='Quota per uno dei tre fino all’arrivo a Città del Capo. Da Upington: circa '+continuation+' € a testa ('+(continuation*3)+' € in tre) per '+(drive?'auto, carburante, due campeggi e ingresso':'volo e trasferimenti')+', più i pasti. Prima di Upington consideriamo il carburante del mezzo già disponibile in cinque e una notte di transito. Eventuale noleggio del primo mezzo, permessi di frontiera, attrezzatura da campeggio e soggiorno al Capo da quotare a parte.';
+  return {items,fuel,total,note};
+}
+
 function estimateBudget(route, selected, days) {
+  if(route==='upington')return upingtonBudget(days,selected.includes('campDrive'));
   const items = [];
   function add(label, value) {
     items.push({label, amount: Math.round(value)});
@@ -121,6 +157,10 @@ function estimateBudget(route, selected, days) {
 }
 
 function budgetSourcesHtml(route) {
+  if(route==='upington')return '<p>Per arrivare al Capo in giornata valutate Airlink. Il diretto impiega circa 1 h 15. Abbiamo usato un prezzo osservato di 171 € a persona il 26 febbraio 2027. Orari, prezzo per tre posti e bagagli da verificare sulle vostre date. '+link('Volo e tariffa osservata','https://zbordirect.com/en/low-cost/from-south-africa/to-south-africa/upington-cape-town')+'.</p>'+
+    '<p>La strada diretta Upington–Città del Capo è di circa 829 km e 9 h 25 di guida prima delle soste. La variante in mappa passa dalle cascate e dal Namaqualand: circa 1.001 km in tre giorni. Stimiamo 35 €/giorno per una compatta e usiamo come riferimento 2.337 R per la riconsegna in altra città. Richiedete il totale UTN–CPT con chilometri illimitati, assicurazione e bagagli per tre. '+link('Ritiro a Upington','https://www.avis.co.za/drive-avis/car-hire-locations/africa/south-africa/upington/upington-airport')+' · '+link('Condizioni e supplementi Avis','https://production.rent-at-avis.com/avisonline/terms.nsf/TermsByCountryAndLngCategories/ZA-GB-Common')+'.</p>'+
+    '<p>Ad Augrabies stimiamo 375 R per due più 122 R per il terzo adulto e 325 R di ingresso per adulto internazionale. A Springbok il campeggio comunica il prezzo su richiesta. Verificate se potete tenere tenda e materassini dopo la separazione a Upington. '+link('Piazzole Augrabies','https://augrabiesnationalpark.co.za/accommodation-and-prices/camping/')+' · '+ref('cape')+' · '+link('Springbok Caravan Park','https://www.springbokkaravaanpark.co.za/')+'. Cambio di riferimento 1 € = 18,9949 R.</p>';
+
   const flightList = Object.values(airFares).map(([price, title, method, url]) =>
     '<li>' + title + ' · ' + price.toLocaleString('it-IT') + ' €. ' + link(method,url) + '</li>').join('');
   return '<h3>Come leggere la stima</h3><p>Verifica del 29 novembre 2026 per febbraio–marzo 2027. Importi in euro per adulto. Ogni voce è arrotondata prima della somma. Biglietti, camere e mezzo per cinque persone richiedono conferma sulle stesse date.</p>' +

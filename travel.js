@@ -34,6 +34,9 @@ const places = {
   sandwich: ["Sandwich Harbour", 14.482, -23.369],
   canyon: ["Belvedere del Fish River Canyon", 17.61099, -27.59616],
   giants: ["Giant’s Playground", 18.27249, -26.46625],
+  borderEast: ["Frontiera Ariamsvlei–Nakop",19.998,-28.092],
+  upington: ["Upington",21.243,-28.457],
+  augrabies: ["Augrabies Falls Rest Camp",20.34,-28.593],
   sumbe: ["Sumbe", 13.844, -11.206],
   benguela: ["Benguela", 13.405, -12.579],
   keet: ["Keetmanshoop", 18.132, -26.576],
@@ -71,9 +74,11 @@ const presets = {
   desert:{name:'Le dune di Sossusvlei e Walvis Bay',summary:'Da Windhoek alla costa in auto via Sesriem e Deadvlei',icon:'mountain',options:['granite','sandwich'],defaults:['sandwich']},
   angola:{name:'Da Lubango a Etosha via terra',summary:'Volo da Luanda a Lubango, poi in auto oltre il confine',icon:'route',options:['leopard','coast'],defaults:[]},
   overland:{name:'Da Luanda a Città del Capo via terra',summary:'Tre Paesi in auto, con sosta a Etosha e voli solo da e per Roma',icon:'route',options:['extraSafari','winelands'],defaults:['winelands']},
+  upington:{name:'Verso il Capo via Upington',summary:'In cinque dalla Namibia, poi in tre in volo o in auto con due campeggi',icon:'route',options:['campDrive'],defaults:[]},
   friends:{name:'Il circuito da Windhoek a Etosha e ritorno',summary:'Il giro degli amici via Fish River Canyon, dune e Waterberg',icon:'book',options:['split','sandwich'],defaults:[]}
 };
 const options = {
+  campDrive:'Da Upington scegli l’auto con due notti in campeggio (alternativa al volo diretto)',
   extraSafari:'Una giornata di safari in più a Okaukuejo', winelands:'Escursione in auto a Franschhoek',
   leopard:'Tracking del leopardo a Okonjima', granite:'Una notte a Spitzkoppe',
   sandwich:'Escursione a Sandwich Harbour', split:'Spezzare Hobas–Sesriem ad Aus',coast:'Aggiungere la costa e uscire da Walvis Bay'
@@ -133,6 +138,17 @@ function overlandDays(extraSafari){
 }
 function itinerary(id,choices) {
   const has=k=>choices.includes(k), days=[];
+  if(id==='upington'){
+    days.push(day('In cinque fino a Upington','Partenza ipotizzata da Keetmanshoop. Percorrete la B3 e la N10 via Ariamsvlei–Nakop. Lasciate margine per le formalità di frontiera e concordate la copertura dell’auto in Sudafrica. Notte a Upington prima di separarvi.','Upington',[road('keet','borderEast',340,230),road('borderEast','upington',133,95)],['upington']));
+    if(!has('campDrive')){
+      days.push(day('In tre sul volo diretto per il Capo','Trasferimento all’aeroporto di Upington, volo Airlink UTN–CPT e trasferimento in città. Verificare orario e bagaglio per la data scelta.','Città del Capo',[fly('upington','cape','circa 1 h 15')]));
+    }else{
+      days.push(day('Le cascate del fiume Orange','Ritirate una seconda auto a Upington. Via Kakamas raggiungete i belvedere sulla cascata e sulla gola. Prima notte al campeggio SANParks.','Augrabies Falls Rest Camp',[road('upington','augrabies',118,110)],['augrabies']),
+        day('Da Augrabies al Namaqualand','Tornate sulla N14 verso Springbok. Con tempo e luce disponibili potete aggiungere la riserva di Goegap, a circa 15 km dal campeggio. Deviazione e ingresso facoltativi.','Springbok Caravan Park',[road('augrabies','springbok',315,235)],['springbok']),
+        day('La N7 fino a Città del Capo','Passate da Clanwilliam, ai piedi del Cederberg, prima di scendere al Capo. È la giornata più lunga: programmate una sosta e la riconsegna dell’auto in orario.','Città del Capo',[road('springbok','clan',338,250),road('clan','cape',230,185)]));
+    }
+    return days;
+  }
   if(id==='friends'){
     days.push(day('Arrivo a Windhoek','Ritiro del 4×4, spesa, acqua e carburante. Eventuali visite da concordare.','Urban Camp',[],['windhoek']),
       day('Alberi faretra e Fish River Canyon','Quivertree Forest e Giant’s Playground, poi i belvedere nei pressi di Hobas. Giornata lunga: valutare le soste prima del tramonto.','Hobas Campsite',[road('windhoek','quiver',500,350),road('quiver','fish',171,155,undefined,['giants']), road('fish','canyon',12,20), road('canyon','fish',12,20)],['quiver','fish']));

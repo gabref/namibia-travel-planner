@@ -6,6 +6,9 @@ const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;'
 const link = (label,url) => '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>';
 const ref = key => link(...sources[key]);
 const dests = {
+ upington:['Upington','Cambio di mezzo','Qui il gruppo passa da cinque a tre.','Gli aeroporti di partenza e arrivo sono UTN e CPT. Se scegliete la strada, riservate il secondo mezzo con riconsegna al Capo.','upington'],
+ augrabies:['Augrabies Falls','Parco nazionale','Cascate e belvedere sulla gola del fiume Orange.','La cascata scende per circa 56 metri. Il campeggio del rest camp permette di visitare i belvedere prima di ripartire. '+link('Parco e campeggio SANParks','https://www.sanparks.org/parks/augrabies-falls'),'augrabies'],
+ springbok:['Springbok e Goegap','Namaqualand','Paesaggio granitico e piante succulente.','Camping a Springbok. La riserva di Goegap è una deviazione facoltativa di circa 15 km per senso. La stagione dei fiori è in genere agosto–settembre. '+link('Campeggio e dintorni','https://www.springbokkaravaanpark.co.za/'),'springbok'],
  etosha:['Etosha National Park','Safari','Le pozze e la savana di Okaukuejo.','La pozza di Okaukuejo si osserva dall’interno del campo. Durante il safari restate nel veicolo fuori dalle aree autorizzate e rientrate prima della chiusura dei cancelli.','etosha','park'],
  sandwich:['Sandwich Harbour','Costa','Una lingua di sabbia tra le dune e il mare.','Da Walvis Bay il tour guidato attraversa le saline e raggiunge le dune. L’uscita dura circa quattro ore dal Waterfront. Maree e condizioni della spiaggia determinano se si raggiunge la laguna.','walvis','harbor'],
  sossusvlei:['Deadvlei','Deserto','Acacie scure su un’antica piana di argilla.','Da Sesriem si entra nel Namib-Naukluft. Per il tratto finale in sabbia profonda potete usare la navetta. Lasciate tempo per la camminata dal parcheggio.','vlei','sesriem'],
@@ -81,13 +84,13 @@ function choosePlan(id){route=id;selected=[...presets[id].defaults];whole=id!=='
 function showFuel(rows){
  const money = new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR'});
  const items = rows.map(row=>{
-   const rate=dieselRates[row.country];
-   const type=row.kind==='included'?'compresi nella stima del tour o trasferimento':'conteggiati nella voce gasolio';
-   return '<li><strong>'+rate.name+'</strong> · '+fmt.format(row.km)+' km · circa '+
+   const rate=row.rate||dieselRates[row.country];
+   const type=row.kind==='included'?'compresi nella stima del tour o trasferimento':'conteggiati nel carburante';
+   return '<li><strong>'+rate.name+(row.people?' · in '+row.people:'')+'</strong> · '+fmt.format(row.km)+' km · circa '+
      Math.round(row.litres)+' l per il veicolo · '+money.format(row.perPerson)+' per persona, '+type+
      '. '+link(rate.localPrice+'/l (circa '+money.format(rate.euro)+'/l)',rate.source)+'</li>';
  });
- get('fuel-details').innerHTML='<p>Per il 4×4 diesel stimiamo 12 l/100 km, con il 15% di margine sui chilometri elencati per piste e deviazioni. La spesa è divisa tra cinque adulti. Per tour e trasferimenti con carburante incluso mostriamo la quota indicativa già coperta dal relativo budget.</p><ul>'+
+ get('fuel-details').innerHTML=(route==='upington'?'<p>Fino a Upington: 4×4 a gasolio, 12 l/100 km e spesa divisa in cinque. Dopo Upington: compatta a benzina a 7 l/100 km divisa in tre, oppure volo. Margine stradale del 15%.</p><ul>':'<p>Per il 4×4 diesel stimiamo 12 l/100 km, con il 15% di margine sui chilometri elencati per piste e deviazioni. La spesa è divisa tra cinque adulti. Per tour e trasferimenti con carburante incluso mostriamo la quota indicativa già coperta dal relativo budget.</p><ul>')+
    items.join('')+'</ul><p>Prezzi di riferimento del 23 novembre 2026. Il prezzo alla pompa può variare per località e data. I trasferimenti urbani senza distanza definita rientrano nel forfait locale.</p>';
 }
 function render(){
@@ -98,7 +101,7 @@ function render(){
  const legs=days.flatMap(d=>d.legs), roadLegs=legs.filter(l=>l.type==='road');
  const km=roadLegs.reduce((s,l)=>s+l.km,0), minutes=roadLegs.reduce((s,l)=>s+l.min,0);
  const budget=estimateBudget(route,selected,days);
- get('trip-price').textContent=euro.format(budget.total)+' stimati a persona';
+ get('trip-price').textContent=euro.format(budget.total)+(route==='upington'?' a persona · estensione':' stimati a persona');
  get('trip-meta').textContent=days.length+' giorni · '+fmt.format(km)+' km su strada'+(route==='friends'?' · voli esclusi':'');
  get('budget-note').textContent=budget.note;
  showFuel(budget.fuel);
@@ -106,7 +109,7 @@ function render(){
    '<div class="budget-total"><dt>Totale stimato per persona</dt><dd>'+euro.format(budget.total)+'</dd></div>';
  get('budget-sources').innerHTML=budgetSourcesHtml(route);
  get('leg-select').innerHTML='<option value="">Panoramica della Namibia</option>'+
-   (route==='friends'?'':'<option value="africa">Percorso in Africa australe</option><option value="all">Intero viaggio da Roma</option>')+days.flatMap((day,index)=>day.legs.map(leg=>{
+   (route==='friends'?'':'<option value="africa">Percorso in Africa australe</option><option value="all">Intero viaggio da '+(route==='upington'?'Keetmanshoop':'Roma')+'</option>')+days.flatMap((day,index)=>day.legs.map(leg=>{
    const value=legs.indexOf(leg);
    const metric=leg.type==='road'?leg.km+' km':leg.time;
    return '<option value="'+value+'">G'+(index+1)+' · '+modeLabel(leg)+' · '+places[leg.a][0]+' → '+places[leg.b][0]+' · '+metric+'</option>';
@@ -123,7 +126,7 @@ function render(){
  get('cards').innerHTML=stops.map(id=>'<button class="card" data-place="'+id+'">'+picture(id)+'<span class="card-copy"><span class="category">'+dests[id][1]+'</span><h3>'+dests[id][0]+'</h3><small>'+dests[id][2]+'</small></span></button>').join('');
  get('place-count').textContent=stops.length+' destinazioni';
  get('plan-title').textContent=presets[route].name;
- get('plan-note').textContent=(days.length-1)+' pernottamenti. '+(route==='friends'?'Circuito tratto dal PDF degli amici. Le modifiche selezionate si aggiungono al programma originale. ':'Partenza e rientro a Roma. Cinque giorni con la congregazione e tre giornate intere a Città del Capo. ' )+'I tempi su strada sono indicativi. Le singole tratte riportano la fonte o la dicitura «Stima di itinerario». Aggiungete soste, safari liberi, trasferimenti locali non elencati e attese alla frontiera.'+(['friends','overland'].includes(route)?'':' Le uscite a scelta a Robben Island o nei vigneti sono escluse dai chilometri su strada.');
+ get('plan-note').textContent=(days.length-1)+' pernottamenti. '+(route==='upington'?'Estensione da Keetmanshoop a Città del Capo via Upington. ':route==='friends'?'Circuito tratto dal PDF degli amici. Le modifiche selezionate si aggiungono al programma originale. ':'Partenza e rientro a Roma. Cinque giorni con la congregazione e tre giornate intere a Città del Capo. ' )+'I tempi su strada sono indicativi. Le singole tratte riportano la fonte o la dicitura «Stima di itinerario». Aggiungete soste, safari liberi, trasferimenti locali non elencati e attese alla frontiera.'+(['friends','overland','upington'].includes(route)?'':' Le uscite a scelta a Robben Island o nei vigneti sono escluse dai chilometri su strada.');
  get('timeline').innerHTML=days.map((d,i)=>{
    const totals=d.legs.filter(l=>l.type==='road').reduce((s,l)=>s+l.km,0);
    const legText=d.legs.map(l=>'<div class="leg"><strong>'+places[l.a][0]+' → '+places[l.b][0]+'</strong><span>'+(l.type==='road'?modeLabel(l)+' · '+l.km+' km · '+hours(l.min):'Aereo · '+l.time+' · circa '+flightDistance(l))+'</span>'+(l.type==='road'?travelLink(l)+' '+(l.sourceUrl?link(sources[l.source][0],l.sourceUrl):l.source?ref(l.source):'<span>Stima di itinerario</span>'):'')+'</div>').join('');
@@ -176,7 +179,7 @@ function stopMarkers(nodes, xy) {
 function drawMap(zoomOnly=false){
  const legs=days.flatMap(d=>d.legs),full=whole&&route!=='friends';
  // The Namibia overview excludes the cross-border transfer and local drives in Angola and South Africa.
- const inNamibia=id=>places[id][2]<-17 && places[id][2]>-29.1;
+ const inNamibia=id=>!['upington','augrabies'].includes(id) && places[id][2]<-17 && places[id][2]>-29.1;
  get('leg-select').value=activeLeg!==null?String(activeLeg):full?'all':regional?'africa':'';
  const shown=activeLeg!==null?[legs[activeLeg]]:full?legs:regional?legs.filter(l=>l.a!=='rome'&&l.b!=='rome'):legs.filter(l=>l.type==='road' && inNamibia(l.a) && inNamibia(l.b));
  const nodes=[...new Set(shown.flatMap(l=>[l.a,...l.via,l.b]))];
