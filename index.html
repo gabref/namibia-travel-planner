@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#252b28">
+<title>Atlante Namibia · Pianifica il viaggio</title>
+<meta name="description" content="Confronta quattro itinerari tra Angola, Namibia e Sudafrica. Scegli le tappe e scopri mappe, pernottamenti e tempi di viaggio.">
+<link rel="stylesheet" href="./style.css">
+<script defer src="./travel.js"></script><script defer src="./app.js"></script>
+</head><body>
+<header><div class="wrap nav"><a class="brand" href="#inizio"><span class="mark" aria-hidden="true">✳</span> Atlante Namibia</a><nav aria-label="Navigazione"><a href="#planner">Itinerari</a><a href="#destinazioni">Destinazioni</a><a href="#guida">Guida pratica</a></nav><a class="nav-cta" href="#planner">Apri il planner</a></div></header>
+<main id="inizio">
+<section class="hero"><img id="hero-photo" alt="" fetchpriority="high"><div class="hero-shade"></div><div class="wrap hero-copy"><p class="eyebrow">AFRICA AUSTRALE <span> / </span> FEB–MAR 2027</p><h1>Namibia<span>.</span></h1><p class="hero-sub">Dalle piste di Etosha alle dune sull’Atlantico.<br>Costruisci il tuo viaggio, una tappa alla volta.</p><a class="hero-link" href="#planner">Esplora gli itinerari <span aria-hidden="true">↓</span></a></div><span id="hero-caption" class="hero-caption">Deserto del Namib</span></section>
+<section class="wrap planner" id="planner"><div class="section-title"><div><p class="eyebrow accent">IL PLANNER</p><h2>Disegna il tuo percorso</h2></div><button class="outline" id="share">Condividi il piano</button></div>
+<div class="planner-grid"><aside class="settings"><h3>Proposte di viaggio</h3><div id="presets" role="group" aria-label="Proposte di viaggio"></div><div class="custom"><h3>Personalizza le tappe</h3><div id="choices"></div></div></aside>
+<div class="map-panel"><div class="mapbar"><strong>Mappa del percorso</strong><div class="maptools"><button id="scope" aria-pressed="false">Intero viaggio</button><button id="sat" aria-pressed="false">Satellite</button></div></div><div class="map-stage"><svg id="map" viewBox="0 0 820 395" role="img" aria-label="Mappa delle tappe del percorso"></svg><div class="north" aria-hidden="true">N<br>↑</div></div><div id="map-info" class="map-info" aria-live="polite"></div><div class="legend"><span><i></i>Su strada</span><span><i class="air"></i>In volo</span><span>Collegamenti schematici</span></div><div id="stats" class="stats" aria-live="polite"></div></div></div>
+</section>
+<section id="destinazioni" class="places-section"><div class="wrap"><div class="section-title"><div><p class="eyebrow accent">NEL TUO PERCORSO</p><h2>Luoghi da scoprire</h2></div><span id="place-count"></span></div><div id="cards" class="card-grid"></div></div></section>
+<section class="wrap days-section" id="giorni"><div class="section-title"><div><p class="eyebrow accent">GIORNO PER GIORNO</p><h2 id="plan-title">Il piano di viaggio</h2></div><button class="outline" id="expand">Espandi tutti</button></div><p id="plan-note" class="note"></p><div id="timeline"></div></section>
+<section class="wrap guide" id="guida"><p class="eyebrow accent">PRIMA DI PARTIRE</p><h2>Guida pratica</h2><div id="guides"></div></section>
+</main><footer><div class="wrap"><span class="brand"><span class="mark" aria-hidden="true">✳</span> Atlante Namibia</span><button id="credits">Fonti e fotografie</button></div></footer>
+<dialog id="modal"><button id="close" aria-label="Chiudi finestra">×</button><div id="modal-content"></div></dialog>
+<noscript>Attiva JavaScript per usare la mappa e confrontare i percorsi.</noscript></body></html>
