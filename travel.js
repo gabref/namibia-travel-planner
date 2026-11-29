@@ -85,7 +85,7 @@ const sources = {
   roads:['Tappe stradali in Namibia','https://www.namibiareise.de/en/stages/']
 };
 const presets = {
-  lubango:{name:'Tre giorni a Lubango e il Capo entro G12',summary:'Da Luanda in 4×4 o in aereo, poi al Capo a G10, G11 o G12',icon:'route',options:[],defaults:['road2','beach','two','nam','g12']},
+  lubango:{name:'Tre giorni a Lubango e il Capo entro G12',summary:'Da Luanda in 4×4 o in aereo, poi al Capo a G10, G11 o G12',icon:'route',options:[],defaults:['air3','pass','skipMinistry','nam','g12']},
   safari:{name:'Etosha e la costa di Walvis Bay', summary:'Volo da Luanda a Windhoek, poi safari e costa in auto',icon:'sun',options:['leopard','granite','sandwich','roadSouth'],defaults:['leopard','sandwich']},
   desert:{name:'Le dune di Sossusvlei e Walvis Bay',summary:'Da Windhoek alla costa in auto via Sesriem e Deadvlei',icon:'mountain',options:['granite','sandwich','roadSouth'],defaults:['sandwich']},
   angola:{name:'Da Lubango a Etosha via terra',summary:'Volo da Luanda a Lubango, poi in auto oltre il confine',icon:'route',options:['leopard','coast','roadSouth'],defaults:[]},

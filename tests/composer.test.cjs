@@ -164,3 +164,24 @@ check('Anticipare e ripristinare il ritorno aggiorna attività e pernottamenti a
   const back=transferDateChoices(b,early,i-3).get(i+1);
   assert.deepEqual(composeDays(b,{...move.changes,...back.changes}),ds);
 `);
+
+check('Luanda–Lubango a G3 dal programma iniziale e dai percorsi con partenza a G7', `
+  const preferred=composeDays(activeBranch('lubango',presets.lubango.defaults));
+  assert.equal(preferred[2].legs[0].b,'lubango');
+  assert(preferred.slice(3,6).every(d=>d.lubangoService));
+  for(const b of [activeBranch('angola',[]),activeBranch('overland',['flyLubango']),activeBranch('overland',[]),activeBranch('airport',[])]){
+    const original=composeDays(b);
+    const from=original.findIndex(d=>d.luandaDeparture);
+    assert.equal(from,6);
+    for(const date of [2,3,4,5,6]){
+      const move=transferDateChoices(b,original,from).get(date);
+      const adjusted=composeDays(b,move.changes);
+      assert.equal(transferKey(adjusted[date-1]),transferKey(original[from]));
+      assert.equal(adjusted.length,original.length);
+      const landed=adjusted.findIndex(d=>d.night==='Lubango');
+      assert.equal(adjusted.slice(landed+1).filter(d=>d.title==='Predicazione a Lubango').length,Math.min(3,7-date));
+      const restore=transferDateChoices(b,adjusted,date-1).get(7);
+      assert.deepEqual(composeDays(b,{...move.changes,...restore.changes}),original);
+    }
+  }
+`);

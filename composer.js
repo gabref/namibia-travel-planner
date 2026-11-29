@@ -167,6 +167,13 @@ function composeDays(branch, edits={}, minimal=false) {
   const capeDays=planned.filter(d=>d.capeChoice);
   const skip=Math.min(stayCount(edits['shorter-cape']),capeDays.length);
   const omitted=new Set(capeDays.slice(capeDays.length-skip));
+  // In the older full itineraries the five days in Luanda precede either
+  // the flight to Lubango or the first leg of the drive there.
+  const viaLubango=['angola','overland','airport'].includes(branch.id);
+  const departure=viaLubango?planned.findIndex(d=>d.legs[0]?.a==='luanda'):-1;
+  const arrival=viaLubango?planned.findIndex(d=>d.night==='Lubango'):-1;
+  const shift=departure>0 && arrival>=departure?Math.min(departure-1,stayCount(edits['luanda-shift'])):0;
+  for(const d of planned.slice(departure-shift,departure))omitted.add(d);
   const withStays=[];
   planned.forEach((d,index)=>{
     if(omitted.has(d))return;
@@ -174,7 +181,15 @@ function composeDays(branch, edits={}, minimal=false) {
       (branch.id!=='airport' || d.groupDay===11 || d.people===3);
     const stayKey=d.token+'.stay';
     const staying=canStay?stayCount(edits[stayKey]):0;
-    withStays.push({...d,baseIndex:index,canStay,staying});
+    withStays.push({...d,baseIndex:index,canStay,staying,luandaDeparture:index===departure && arrival>=departure});
+    if(index===arrival){
+      for(let n=1;n<=shift;n++){
+        const local=n<=3
+          ? day('Predicazione a Lubango','Giornata intera con la congregazione locale.','Lubango')
+          : spareDay('Lubango');
+        withStays.push({...composeStop(local,'sosta-lubango-'+n,edits,minimal),extra:true,baseIndex:index});
+      }
+    }
     for(let n=1;n<=staying;n++){
       const token=d.token+'-extra'+(n===1?'':'-'+n);
       const local=day('Giornata libera','Una giornata in più prima della prossima tappa.',d.night);
@@ -274,6 +289,19 @@ function transferDateChoices(branch,days,index){
       changes[stop.token+'.stay']=String(count-1);
       result.set(--date,{branch,changes:{...changes},detail:'Riduci le notti aggiunte'});
     }
+  }
+  if(d.luandaDeparture){
+    const remaining=days.slice(1,index).filter(stop=>!stop.extra).length;
+    const shifted=d.baseIndex-1-remaining;
+    for(let n=1;n<=remaining;n++){
+      result.set(--date,{branch,changes:{...changes,'luanda-shift':String(shifted+n)},
+        detail:'Sposta '+(n===1?'una giornata':n+' giornate')+' da Luanda a Lubango'});
+    }
+    for(let n=1;n<=shifted;n++){
+      result.set(index+1+n,{branch,changes:{'luanda-shift':String(shifted-n)},
+        detail:'Riporta '+(n===1?'una giornata':n+' giornate')+' a Luanda'});
+    }
+    if(shifted)return result;
   }
   const origin=previous.at(-1);
   if(returning){
