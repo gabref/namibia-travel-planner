@@ -132,7 +132,8 @@ function render(){
  get('expand').textContent=expanded?'Comprimi tutti':'Espandi tutti';
  drawMap();
 }
-function drawMap(){
+const mapViewport = setupMapZoom(get('map'), () => drawMap(true));
+function drawMap(zoomOnly=false){
  const legs=days.flatMap(d=>d.legs),full=whole&&route!=='friends';
  // The Namibia overview excludes the cross-border transfer and local drives in Angola and South Africa.
  const inNamibia=id=>places[id][2]<-17 && places[id][2]>-29.1;
@@ -145,8 +146,9 @@ function drawMap(){
  const padX=Math.min(.7,Math.max(.01,(Math.max(...xs)-Math.min(...xs))*.12));
  const padY=Math.min(.65,Math.max(.01,(Math.max(...ys)-Math.min(...ys))*.12));
  const minX=Math.min(...xs)-padX,maxX=Math.max(...xs)+padX,minY=Math.min(...ys)-padY,maxY=Math.max(...ys)+padY;
- const scale=Math.min((W-95)/((maxX-minX)*cos),(H-26)/(maxY-minY));
- const point=(lon,lat)=>[(lon-(maxX+minX)/2)*scale*cos+W/2,((maxY+minY)/2-lat)*scale+H/2];
+ const camera = mapViewport([route,selected.join(','),whole,regional,activeLeg].join('|'));
+ const scale=camera.level*Math.min((W-95)/((maxX-minX)*cos),(H-26)/(maxY-minY));
+ const point=(lon,lat)=>[(lon-(maxX+minX)/2)*scale*cos+W*(camera.offsetX+camera.level/2),((maxY+minY)/2-lat)*scale+H*(camera.offsetY+camera.level/2)];
  const xy=id=>point(places[id][1],places[id][2]);
  const svg=get('map');svg.setAttribute('viewBox','0 0 '+W+' '+H);
  svg.setAttribute('aria-label','Percorso '+presets[route].name+'. Scegli un punto o una tratta per i dettagli.');
@@ -186,6 +188,7 @@ function drawMap(){
    parts.push('<g class="distance-tag" aria-hidden="true"><rect x="'+(x-half)+'" y="'+(y-8)+'" width="'+(half*2)+'" height="16" rx="4"/><text x="'+x+'" y="'+(y+3.5)+'" text-anchor="middle">'+km+'</text></g>');
  }
  svg.innerHTML=parts.join('');
+ if(zoomOnly)return;
  const legInfo=leg=>{
    const endpoints='<b>'+places[leg.a][0]+' → '+places[leg.b][0]+'</b>';
    if(leg.type==='flight')return endpoints+' · Aereo · '+leg.time+' · circa '+flightDistance(leg);

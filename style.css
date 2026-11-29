@@ -95,3 +95,13 @@ html { scroll-padding-top: 7rem; }
   .hero-figure img { height: clamp(15rem, 22vw, 21rem); }
   .trip-inner > div:first-child { display: flex; gap: 1rem; align-items: baseline; }
 }
+#map { touch-action: pan-y; user-select: none; }
+#map.zoomed { touch-action: none; cursor: grab; }
+#map.zoomed:active { cursor: grabbing; }
+#map:focus-visible { outline: 2px solid var(--clay); outline-offset: -2px; }
+.north { pointer-events: none; }
+.zoom-controls { display: flex; align-items: center; gap: .3rem; padding: .3rem .65rem; border-bottom: 1px solid var(--line); }
+.zoom-controls button { min-width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: 3px; }
+#zoom-in, #zoom-out { font-size: 1.35rem; line-height: 1; }
+#zoom-fit { margin-left: auto; padding-inline: .7rem; }
+#zoom-level { min-width: 4em; text-align: center; font-variant-numeric: tabular-nums; }
