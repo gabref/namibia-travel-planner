@@ -16,7 +16,7 @@
     angola:{base:3000000, hold:1000000}
   };
   const routes = [
-    {id:'short',title:'Windhoek essenziale · Etosha',label:'Più adatta se gli 11 giorni partono da Luanda',route:'Lubango → Oshikango/Ondangwa → Etosha → Windhoek → volo al Capo',out:750,returnN:800,returnZA:0,parkDays:1,sharedDays:3,backDays:2,cape:'windhoek',stops:'G1 frontiera e ritiro; G2 Etosha (Namutoni o Halali secondo disponibilità); G3 Windhoek e separazione. Coppia: G4 verso nord, G5 frontiera e Lubango. Per il volo, meglio lasciare margine o pernottare a Windhoek.',split:'Windhoek'},
+    {id:'short',title:'Windhoek essenziale · Etosha',label:'Opzione più economica; 11 giorni anche contando il rientro con il volo del lunedì',route:'Lubango → Oshikango/Ondangwa → Etosha → Windhoek → volo al Capo',out:750,returnN:800,returnZA:0,parkDays:1,sharedDays:3,backDays:2,cape:'windhoek',stops:'G1 frontiera e ritiro; G2 Etosha (Namutoni o Halali secondo disponibilità); G3 Windhoek e separazione. Coppia: G4 verso nord, G5 frontiera e Lubango. Per il volo, meglio lasciare margine o pernottare a Windhoek.',split:'Windhoek'},
     {id:'full',title:'Windhoek panoramica · Etosha e dune',label:'Include le dune: verifica se il limite finisce alla separazione',route:'Lubango → Etosha → tappa di transito (o costa, con un giorno in più) → Sesriem/Sossusvlei → Windhoek → volo al Capo',out:1500,returnN:800,returnZA:0,parkDays:3,sharedDays:5,backDays:2,cape:'windhoek',stops:'G1 frontiera; G2 Etosha; G3 transito verso sud; G4 Sesriem/Sossusvlei; G5 Windhoek. Coppia: G6 verso nord e G7 Lubango. Swakopmund o Walvis Bay meritano una notte in più invece di incastrarle nella giornata di guida.',split:'Windhoek'},
     {id:'south-air',title:'Upington · canyon e volo al Capo',label:'Solo con autorizzazione scritta del noleggiatore per il Sudafrica',route:'Lubango → Etosha → Sesriem → Keetmanshoop → Fish River Canyon/Hobas → Noordoewer → Upington → volo al Capo',out:1750,outZA:345,returnN:1400,returnZA:345,parkDays:4,sharedDays:7,backDays:3,cape:'upingtonAir',stops:'G1–G2 frontiera ed Etosha; G3–G4 transito e Sesriem; G5 Keetmanshoop; G6 canyon; G7 Upington. Coppia: G8–G10 rientro via Namibia. Il diretto Airlink è da allineare a un feriale; il weekend può richiedere attesa o scalo.',split:'Upington'},
     {id:'south-road',title:'Upington · canyon e strada al Capo',label:'Tre giorni di strada dopo la separazione; non la sceglierei solo per risparmiare',route:'Come sopra fino a Upington; poi Augrabies → Springbok → Città del Capo, circa 950–970 km in tre',out:1750,outZA:345,returnN:1400,returnZA:345,parkDays:4,sharedDays:7,backDays:3,cape:'upingtonRoad',stops:'Stessa separazione e stesso rientro della coppia. I tre proseguono con una seconda auto, idealmente due notti di transito; confermare il supplemento di riconsegna e l’attrezzatura da campeggio.',split:'Upington'}
@@ -29,7 +29,7 @@
     angola:{label:'Auto da Lubango · solo riferimento FormulaSul',type:'angola',status:'Riferimento Angola: niente tenda; autorizzazione e copertura Namibia/Sudafrica non confermate.'}
   };
   function estimate(route, settings) {
-    const {arrival='air', rental='savanna', tent=false, capeNights=4, capFrom='join', coupleLuanda=false, ondangwaRate=null} = settings;
+    const {arrival='air', rental='savanna', tent=false, capeNights=4, capFrom='together', coupleLuanda=false, ondangwaRate=null} = settings;
     const provider=rentalOptions[rental];
     if (!provider || (provider.bus && route.split!=='Windhoek')) return {unavailable:true};
     const angola=provider.type==='angola';
@@ -44,7 +44,6 @@
     const splitDays=preDays+route.sharedDays;
     const counted=capFrom==='join'?fullDays:capFrom==='together'?splitDays:travelDays;
     const sharedLodging=route.sharedDays-1; // la notte dopo la separazione è già nei costi dei sottogruppi
-    const angolaTransfers=angola ? fixed(0) : [300,600]; // veicolo con conducente per le tratte pertinenti, incluso ritorno per due
     row(shared,'Luanda → Lubango in cinque',arrival==='road'?[450,750]:times([150,200],5));
     row(shared,'Pernotti Angola e pasti (incluse 3 giornate già riservate)',times(add(times([20,40],preDays),times([15,25],preDays)),5));
     row(shared,'Carburante condiviso prima della separazione',add(fuel(route.out,nad(30)),fuel(route.outZA||0,33.62/18.8463),angola?fuel(429,aoa(420)):fixed(0)));
@@ -52,9 +51,13 @@
     row(shared,'Pasti e acqua prima della separazione',times([18,27],route.sharedDays*5));
     row(shared,'Parchi: accantonamento (5 adulti, 1 auto)',times([75,87],route.parkDays));
     row(shared,'Visti Namibia: riserva se tutti e cinque devono pagarli', [0,nad(1600*5)]);
-    if (!angola) row(shared,'Due trasferimenti lato Angola (5 all’andata, 2 al ritorno; da quotare)',angolaTransfers);
+    if (!angola) {
+      row(shared,'Lubango → Santa Clara per cinque (stima da quotare)',[150,300]);
+      row(pair,'Santa Clara → Lubango per la coppia (stima da quotare)',[150,300]);
+    }
     if (rental==='ondangwa') {
-      row(shared,'Raccordo Oshikango ↔ Ondangwa (5 andata + 2 ritorno)',[nad(453),120]);
+      row(shared,'Raccordo Oshikango → Ondangwa per cinque (stima)',[nad(315),85]);
+      row(pair,'Raccordo Ondangwa → Oshikango per la coppia (stima)',[nad(138),35]);
       row(shared,ondangwaRate!==null?'Ondangwa · prezzo inserito per 10 giorni':'Ondangwa · simulazione per 10 giorni, NON preventivo',ondangwaRate!==null?fixed(ondangwaRate):[900,1200]);
     } else if (angola) {
       row(shared,'FormulaSul · riferimento nazionale, non autorizzato per il circuito',fixed(aoa(quotes.angola.base)));
@@ -109,7 +112,7 @@
     const benchmarkRoute=routes[0];
     byId('group-rental-compare').innerHTML=Object.entries(rentalOptions).map(([id,opt])=>{
       const b=estimate(benchmarkRoute,{...settings,rental:id});
-      const selected=b.shared.filter(r=>/^(Savanna|Ondangwa|FormulaSul|Raccordo)/.test(r.label));
+      const selected=[...b.shared,...b.pair].filter(r=>/^(Savanna|Ondangwa|FormulaSul|Raccordo)/.test(r.label));
       const direct=add(...selected.map(r=>r.value));
       return '<li><span>'+opt.label+'</span><strong>'+range(direct)+'</strong></li>';
     }).join('');

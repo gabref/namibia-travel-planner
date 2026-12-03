@@ -21,8 +21,13 @@ test('Il totale comprende cinque quote e il rientro della coppia', () => {
 });
 
 test('Durata dal sabato e durata dopo Lubango non sono intercambiabili', () => {
-  assert.equal(estimate(short,{}).counted,11);
-  assert.equal(estimate(short,{arrival:'road'}).dayOk,false);
+  assert.equal(estimate(short,{}).counted,9);
+  assert.equal(estimate(full,{}).counted,11);
+  assert.equal(estimate(full,{}).fullDays,13);
+  assert.equal(estimate(full,{}).dayOk,true);
+  assert.equal(estimate(full,{capFrom:'join'}).dayOk,false);
+  assert.equal(estimate(short,{arrival:'road',capFrom:'join'}).dayOk,false);
+  assert.equal(estimate(farAir,{}).counted,13);
   assert.equal(estimate(full,{capFrom:'lubango'}).counted,7);
   assert.equal(estimate(farAir,{capFrom:'lubango'}).counted,10);
   assert.equal(estimate(farAir,{}).dayOk,false);
@@ -47,11 +52,13 @@ test('La sezione del planner si inizializza e aggiorna le schede quando cambiano
   const path=require('node:path');
   const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
   const index=read('index.html');
+  const defaultCap = index.match(/<select id="group-cap"><option value="([^"]+)" selected>/)?.[1];
+  assert.equal(defaultCap,'together');
   assert.match(index, /src="\.\/group-budget\.js/);
   const elements=Object.fromEntries([...index.matchAll(/id="([^"]+)"/g)].map(([,id])=>[id,{}]));
   const input={};
   elements['group-budget-form'].addEventListener=(type,fn)=>{input[type]=fn;};
-  for (const [id,value] of Object.entries({'group-arrival':'air','group-rental':'savanna','group-cape':'4','group-cap':'join','group-ond-rate':''})) elements[id].value=value;
+  for (const [id,value] of Object.entries({'group-arrival':'air','group-rental':'savanna','group-cape':'4','group-cap':defaultCap,'group-ond-rate':''})) elements[id].value=value;
   vm.runInNewContext(read('group-budget.js'),{document:{getElementById:id=>elements[id]}});
   const results=elements['group-budget-results'];
   assert.match(results.innerHTML,/Windhoek essenziale/);
@@ -65,4 +72,15 @@ test('La sezione del planner si inizializza e aggiorna le schede quando cambiano
   input.input();
   assert.match(results.innerHTML,/prezzo inserito per 10 giorni/);
   assert.equal(elements['group-ond-field'].hidden,false);
+});
+
+test('I rientri dopo la separazione si imputano solo alla coppia', () => {
+  const b=estimate(full,{rental:'ondangwa'});
+  assert.deepEqual(b.shared.find(x=>x.label.startsWith('Lubango → Santa Clara')).value,[150,300]);
+  assert.deepEqual(b.pair.find(x=>x.label.startsWith('Santa Clara → Lubango')).value,[150,300]);
+  const out=b.shared.find(x=>x.label.startsWith('Raccordo'));
+  const back=b.pair.find(x=>x.label.startsWith('Raccordo'));
+  assert.equal(Math.round((out.value[0]+back.value[0])*18.8463),453);
+  assert.equal(out.value[1]+back.value[1],120);
+  b.group.forEach((value,i)=>assert.ok(Math.abs(value-3*b.perThree[i]-2*b.perPair[i])<0.0001));
 });
