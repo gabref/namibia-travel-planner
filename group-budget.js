@@ -17,7 +17,7 @@
   };
   const routes = [
     {id:'short',title:'Windhoek essenziale · Etosha',label:'Più adatta se gli 11 giorni partono da Luanda',route:'Lubango → Oshikango/Ondangwa → Etosha → Windhoek → volo al Capo',out:750,returnN:800,returnZA:0,parkDays:1,sharedDays:3,backDays:2,cape:'windhoek',stops:'G1 frontiera e ritiro; G2 Etosha (Namutoni o Halali secondo disponibilità); G3 Windhoek e separazione. Coppia: G4 verso nord, G5 frontiera e Lubango. Per il volo, meglio lasciare margine o pernottare a Windhoek.',split:'Windhoek'},
-    {id:'full',title:'Windhoek panoramica · Etosha e dune',label:'Miglior equilibrio se gli 11 giorni partono da Lubango',route:'Lubango → Etosha → tappa di transito (o costa, con un giorno in più) → Sesriem/Sossusvlei → Windhoek → volo al Capo',out:1500,returnN:800,returnZA:0,parkDays:3,sharedDays:5,backDays:2,cape:'windhoek',stops:'G1 frontiera; G2 Etosha; G3 transito verso sud; G4 Sesriem/Sossusvlei; G5 Windhoek. Coppia: G6 verso nord e G7 Lubango. Swakopmund o Walvis Bay meritano una notte in più invece di incastrarle nella giornata di guida.',split:'Windhoek'},
+    {id:'full',title:'Windhoek panoramica · Etosha e dune',label:'Include le dune: verifica se il limite finisce alla separazione',route:'Lubango → Etosha → tappa di transito (o costa, con un giorno in più) → Sesriem/Sossusvlei → Windhoek → volo al Capo',out:1500,returnN:800,returnZA:0,parkDays:3,sharedDays:5,backDays:2,cape:'windhoek',stops:'G1 frontiera; G2 Etosha; G3 transito verso sud; G4 Sesriem/Sossusvlei; G5 Windhoek. Coppia: G6 verso nord e G7 Lubango. Swakopmund o Walvis Bay meritano una notte in più invece di incastrarle nella giornata di guida.',split:'Windhoek'},
     {id:'south-air',title:'Upington · canyon e volo al Capo',label:'Solo con autorizzazione scritta del noleggiatore per il Sudafrica',route:'Lubango → Etosha → Sesriem → Keetmanshoop → Fish River Canyon/Hobas → Noordoewer → Upington → volo al Capo',out:1750,outZA:345,returnN:1400,returnZA:345,parkDays:4,sharedDays:7,backDays:3,cape:'upingtonAir',stops:'G1–G2 frontiera ed Etosha; G3–G4 transito e Sesriem; G5 Keetmanshoop; G6 canyon; G7 Upington. Coppia: G8–G10 rientro via Namibia. Il diretto Airlink è da allineare a un feriale; il weekend può richiedere attesa o scalo.',split:'Upington'},
     {id:'south-road',title:'Upington · canyon e strada al Capo',label:'Tre giorni di strada dopo la separazione; non la sceglierei solo per risparmiare',route:'Come sopra fino a Upington; poi Augrabies → Springbok → Città del Capo, circa 950–970 km in tre',out:1750,outZA:345,returnN:1400,returnZA:345,parkDays:4,sharedDays:7,backDays:3,cape:'upingtonRoad',stops:'Stessa separazione e stesso rientro della coppia. I tre proseguono con una seconda auto, idealmente due notti di transito; confermare il supplemento di riconsegna e l’attrezzatura da campeggio.',split:'Upington'}
   ];
@@ -41,7 +41,8 @@
     const preDays=arrival==='road'?7:6;
     const travelDays=route.sharedDays+route.backDays;
     const fullDays=preDays+travelDays;
-    const counted=capFrom==='join'?fullDays:travelDays;
+    const splitDays=preDays+route.sharedDays;
+    const counted=capFrom==='join'?fullDays:capFrom==='together'?splitDays:travelDays;
     const sharedLodging=route.sharedDays-1; // la notte dopo la separazione è già nei costi dei sottogruppi
     const angolaTransfers=angola ? fixed(0) : [300,600]; // veicolo con conducente per le tratte pertinenti, incluso ritorno per due
     row(shared,'Luanda → Lubango in cinque',arrival==='road'?[450,750]:times([150,200],5));
@@ -76,7 +77,7 @@
     return {shared,three,pair,sharedTotal,threeTotal,pairTotal,group:add(sharedTotal,threeTotal,pairTotal),
       perThree:add(times(sharedTotal,1/5),times(threeTotal,1/3)),
       perPair:add(times(sharedTotal,1/5),times(pairTotal,1/2)),
-      travelDays,fullDays,counted,dayOk:counted<=11,
+      travelDays,fullDays,splitDays,counted,dayOk:counted<=11,
       incompatible: southern || angola,
       hold:angola?aoa(quotes.angola.hold):rental==='ondangwa'?null:nad(quotes.plain.hold),
       landTotal:add(sharedTotal,pairTotal),coupleLuanda,rental,tent,arrival};
@@ -116,7 +117,7 @@
       if(b.unavailable) return '<article class="group-card"><h3>'+route.title+'</h3><p>Non combinabile con la riconsegna a Windhoek. Cambia la formula del noleggio per stimarlo.</p></article>';
       return '<article class="group-card'+(preferred===route.id?' group-card-pick':'')+'">'+
         '<p class="eyebrow">'+route.label+'</p><h3>'+route.title+'</h3><p>'+route.route+'</p>'+
-        '<p><strong>'+b.counted+' giorni</strong> nel conteggio scelto · '+b.travelDays+' da Lubango a Lubango · '+b.fullDays+' dall’arrivo a Luanda fino al rientro della coppia a Lubango.'+
+        '<p><strong>'+b.counted+' giorni</strong> nel conteggio scelto · '+b.travelDays+' da Lubango a Lubango · '+b.splitDays+' insieme fino alla separazione · '+b.fullDays+' dall’arrivo a Luanda fino al rientro della coppia a Lubango.'+
         (b.dayOk?'':' <strong>Fuori dal limite di 11.</strong>')+
         (settings.coupleLuanda?' Il volo della coppia per Luanda va allineato al rientro; può aggiungere un giorno.':'')+'</p>'+
         (b.incompatible?'<p><strong>Solo simulazione.</strong> '+(route.split==='Upington'?'Richiedere autorizzazione e assicurazione per il Sudafrica. ':'')+
