@@ -231,3 +231,22 @@ html { scroll-padding-top: 7rem; }
 .extend-plan select { flex: 1 1 12rem; min-width: 0; padding: .4rem; }
 .extend-plan button { padding: .4rem .8rem; background: #175649; color: white; border: 0; cursor: pointer; }
 .extend-plan small { display: block; margin-top: .45rem; }
+
+/* Confronto delle offerte e dei costi della coppia. */
+.group-budget { scroll-margin-top: 6rem; }
+.group-budget-form, .group-budget-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:1.2rem 0;}
+.group-budget-form label {display:grid;gap:.35rem;align-content:start;}
+.group-budget-form label[hidden] {display:none;}
+.group-budget-form :is(select,input[type=number]) {width:100%; min-width:0;}
+.group-budget-form .group-check {display:flex;align-items:center;}
+.group-budget .group-status {border-inline-start:3px solid currentColor;padding-inline-start:.85rem;}
+.group-card {min-width:0;border:1px solid #71847770;border-radius:1rem;padding:1rem;}
+.group-card-pick {border-color:#417550;box-shadow:inset 0 3px #417550;}
+.group-card h3 {margin:.3rem 0;}
+.group-card dl {padding:.6rem 0;margin:.65rem 0;display:grid;gap:.5rem;}
+.group-card dl div,.group-cost-list li {display:flex;justify-content:space-between;align-items:baseline;gap:1rem;}
+.group-card dd {margin:0;font-weight:700;white-space:nowrap;}
+.group-cost-list {list-style:none;margin:.5rem 0;padding:0;display:grid;gap:.25rem;}
+.group-cost-list strong {white-space:nowrap;}
+.group-budget > details {margin:1rem 0;}
+@media (max-width:760px){.group-budget-form,.group-budget-grid{grid-template-columns:minmax(0,1fr);}.group-card{padding:.8rem;}}
